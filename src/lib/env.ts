@@ -16,6 +16,6 @@ export const publicEnv = {
     return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
   },
   get whatsapp() {
-    return process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "56978792683";
+    return process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "56950006843";
   },
 };

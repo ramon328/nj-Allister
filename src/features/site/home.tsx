@@ -1,45 +1,74 @@
-"use client";
-import { useCallback, useState } from "react";
-import { Loader } from "./components/Chrome";
-import { Benefits, Collections, Hero, Journal, Lookbook, Marquee, Newsletter, Story, Zoom } from "./components/Sections";
-import { Eyebrow, LinkUnderline } from "./components/ui";
-import { ProductCard } from "@/features/catalog/ui/product-card";
+import type { ReactNode } from "react";
+import { Benefits, Categories, Editorial, Faq, Hero, Instagram, ProductRow, SeasonBanner, TextSection } from "./components/Sections";
+import { ProseSection } from "./components/prose-section";
 import type { ProductCard as Card } from "@/features/catalog/queries";
 import type { CollectionView } from "@/lib/supabase/database.types";
+import { SECTION_LABEL, type Faq as FaqItem, type Section, type SiteSettings } from "@/features/cms/schemas";
+import type { TokenVars } from "@/features/cms/tokens";
 
-export function Home({ products, collections }: { products: Card[]; collections: CollectionView[] }) {
-  const [ready, setReady] = useState(false);
-  const onLoaded = useCallback(() => setReady(true), []);
+export type HomeContext = {
+  vars: TokenVars;
+  site: SiteSettings;
+  collections: CollectionView[];
+  /** Productos de cada fila, por id de sección. */
+  rows: Record<string, Card[]>;
+  faqs: FaqItem[];
+};
+
+/** Ancla estable de una fila de productos: la elegida en el CMS o una derivada del id. */
+export const rowAnchor = (s: Extract<Section, { type: "product_row" }>) => s.data.anchor || `fila-${s.id.slice(0, 8)}`;
+
+/** Registro tipo → componente existente. Agregar un tipo = schema en cms/schemas.ts + una línea aquí. */
+function renderSection(s: Section, ctx: HomeContext, lead = false): ReactNode {
+  switch (s.type) {
+    case "hero":
+      return <Hero key={s.id} data={s.data} vars={ctx.vars} />;
+    case "category_tiles":
+      return <Categories key={s.id} data={s.data} collections={ctx.collections} />;
+    case "product_row":
+      return <ProductRow key={s.id} id={rowAnchor(s)} data={s.data} vars={ctx.vars} products={ctx.rows[s.id] ?? []} />;
+    case "banner":
+      return <SeasonBanner key={s.id} id={`banner-${s.id.slice(0, 8)}`} data={s.data} />;
+    case "benefits":
+      return <Benefits key={s.id} data={s.data} vars={ctx.vars} />;
+    case "editorial":
+      return <Editorial key={s.id} data={s.data} />;
+    case "faq":
+      return <Faq key={s.id} data={s.data} faqs={ctx.faqs} vars={ctx.vars} />;
+    case "instagram":
+      return <Instagram key={s.id} data={s.data} instagramUrl={ctx.site.socials.instagram} />;
+    case "text":
+      return <TextSection key={s.id} id={`texto-${s.id.slice(0, 8)}`} data={s.data} vars={ctx.vars} />;
+    case "prose":
+      return <ProseSection key={s.id} id={`pagina-${s.id.slice(0, 8)}`} data={s.data} vars={ctx.vars} lead={lead} />;
+  }
+}
+
+/**
+ * En la vista previa del editor cada sección va envuelta (display: contents, no cambia el layout)
+ * para que el puente de vista previa la resalte y la seleccione al hacer clic.
+ */
+function render(s: Section, ctx: HomeContext, preview: boolean, lead = false): ReactNode {
+  const node = renderSection(s, ctx, lead);
+  if (!preview) return node;
+  return <div key={s.id} className="cms-target" data-cms-section={s.id} data-cms-label={SECTION_LABEL[s.type]}>{node}</div>;
+}
+
+/**
+ * Página armada desde el CMS: secciones en el orden y con la visibilidad que define el editor.
+ * `home`: el hero va fuera de .page (la página lo cubre al hacer scroll), solo si encabeza la portada.
+ * `inner`: páginas de contenido (Nosotros, Envíos…); la primera sección lleva el <h1>.
+ */
+export function Home({ sections, ctx, variant = "home", preview = false }: { sections: Section[]; ctx: HomeContext; variant?: "home" | "inner"; preview?: boolean }) {
+  if (variant === "inner") {
+    return <main id="contenido" className="page page--inner">{sections.map((s, i) => render(s, ctx, preview, i === 0))}</main>;
+  }
+  const lead = sections[0]?.type === "hero" ? sections[0] : null;
+  const rest = lead ? sections.slice(1) : sections;
   return (
-    <>
-      <Loader onDone={onLoaded} />
-      <main id="contenido">
-        <div className="hero-wrap"><Hero ready={ready} /></div>
-        <div className="page">
-          <Marquee />
-          <Collections collections={collections} />
-          {products.length > 0 ? (
-            <section className="section featured" id="destacados">
-              <div className="container">
-                <div className="section__head">
-                  <Eyebrow data-reveal>Lo más buscado</Eyebrow>
-                  <h2 className="h2" data-split>Los favoritos<br /><em>de esta temporada.</em></h2>
-                  <span data-reveal data-delay="0.3"><LinkUnderline href="/coleccion">Ver todo el catálogo</LinkUnderline></span>
-                </div>
-                <div className="pgrid" data-reveal-group>
-                  {products.map((p) => <ProductCard key={p.id} p={p} />)}
-                </div>
-              </div>
-            </section>
-          ) : null}
-          <Story />
-          <Zoom />
-          <Benefits />
-          <Lookbook />
-          <Journal />
-          <Newsletter />
-        </div>
-      </main>
-    </>
+    <main id="contenido">
+      {lead ? render(lead, ctx, preview) : null}
+      <div className="page">{rest.map((s) => render(s, ctx, preview))}</div>
+    </main>
   );
 }

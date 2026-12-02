@@ -1,14 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { getSiteSettings } from "@/features/cms/queries";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
-  title: { default: "Allister Eyewear — Anteojos de sol polarizados, filtro azul y lectura", template: "%s · Allister Eyewear" },
-  description: "Allister Eyewear®. Anteojos de sol polarizados con protección UV400, ópticos con filtro azul y lectura magnéticos. Envío gratis sobre $39.900 a todo Chile. 3 años de garantía.",
-  openGraph: { type: "website", locale: "es_CL", siteName: "Allister Eyewear", images: ["/assets/web/og-image-1200x628.jpg"] },
-  icons: { icon: "/assets/img/brand/logo-icon.webp" },
-};
+/** SEO por defecto desde el CMS (/admin/contenido → SEO); cada página puede sobrescribir title/description. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { brand, seo } = await getSiteSettings();
+  return {
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+    title: { default: seo.title_default, template: seo.title_template },
+    description: seo.description,
+    openGraph: { type: "website", locale: "es_CL", siteName: brand.name, images: [seo.og_image] },
+    icons: { icon: brand.favicon_url, apple: "/apple-icon.png" },
+    // "Agregar a pantalla de inicio" en iPhone: abre sin barra de Safari.
+    appleWebApp: { capable: true, title: "Allister", statusBarStyle: "black-translucent" },
+  };
+}
 export const viewport: Viewport = { themeColor: "#151311", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -1,5 +1,5 @@
 "use client";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type RefObject, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/format";
 
 export const ArrowIcon = () => (
@@ -25,19 +25,41 @@ export function Field({ label, name, hint, error, children, className }: { label
     <div className={cn("field-group", error && "has-error", className)}>
       <label htmlFor={name} className="field-label">{label}</label>
       {children}
-      {error ? <p className="field-msg field-msg--error" role="alert">{error}</p> : hint ? <p className="field-msg">{hint}</p> : null}
+      {error ? <p id={`${name}-msg`} className="field-msg field-msg--error" role="alert">{error}</p> : hint ? <p id={`${name}-msg`} className="field-msg">{hint}</p> : null}
     </div>
   );
 }
 
+/** Enlaza el control con el mensaje de error que pinta <Field> (id `${name}-msg`). */
+const errorRef = (name: string | undefined, error: string | undefined) => (name && error ? `${name}-msg` : undefined);
+
+/**
+ * Tras un envío con errores, lleva el foco (y la vista) al primer campo marcado.
+ * Si no hay campos marcados pero sí un aviso de error, centra ese aviso.
+ */
+export function useFocusFirstError(formRef: RefObject<HTMLFormElement | null>, state: { status: string; fieldErrors?: Record<string, string | undefined> }) {
+  useEffect(() => {
+    if (state.status !== "error") return;
+    const form = formRef.current;
+    if (!form) return;
+    const field = form.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (field) {
+      field.focus({ preventScroll: true });
+      field.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+    form.querySelector(".banner--error")?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [formRef, state]);
+}
+
 export function Input({ className, error, ...rest }: InputHTMLAttributes<HTMLInputElement> & { error?: string }) {
-  return <input id={rest.name} className={cn("input", error && "is-invalid", className)} aria-invalid={Boolean(error)} {...rest} />;
+  return <input id={rest.name} className={cn("input", error && "is-invalid", className)} aria-invalid={Boolean(error)} aria-describedby={errorRef(rest.name, error)} {...rest} />;
 }
 export function Textarea({ className, error, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { error?: string }) {
-  return <textarea id={rest.name} className={cn("input input--area", error && "is-invalid", className)} aria-invalid={Boolean(error)} {...rest} />;
+  return <textarea id={rest.name} className={cn("input input--area", error && "is-invalid", className)} aria-invalid={Boolean(error)} aria-describedby={errorRef(rest.name, error)} {...rest} />;
 }
 export function Select({ className, error, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { error?: string }) {
-  return <select id={rest.name} className={cn("input input--select", error && "is-invalid", className)} aria-invalid={Boolean(error)} {...rest}>{children}</select>;
+  return <select id={rest.name} className={cn("input input--select", error && "is-invalid", className)} aria-invalid={Boolean(error)} aria-describedby={errorRef(rest.name, error)} {...rest}>{children}</select>;
 }
 
 export function Banner({ tone = "info", children }: { tone?: "info" | "success" | "error" | "warn"; children: ReactNode }) {

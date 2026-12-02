@@ -24,7 +24,7 @@ export function OrderSummary({ order, items, events }: { order: OrderView; items
           {items.map((i) => (
             <li key={i.id}>
               <span className="summary__img">{i.image_url ? <Image src={i.image_url} alt="" width={80} height={80} /> : null}<b>{i.quantity}</b></span>
-              <span className="summary__name">{i.name}<small>{[i.sku, i.variant_label].filter(Boolean).join(" · ")}</small></span>
+              <span className="summary__name">{i.name}<small>{[i.sku, i.variant_label].filter(Boolean).join(" · ")}</small>{i.instructions ? <small className="summary__note">Instrucciones: {i.instructions}</small> : null}</span>
               <span className="summary__price">{formatCLP(i.unit_price_clp * i.quantity)}</span>
             </li>
           ))}
@@ -54,16 +54,16 @@ export function OrderSummary({ order, items, events }: { order: OrderView; items
 
 export function PaymentReturnBanner({ estado, status, pago }: { estado?: string; status: OrderStatus; pago?: string }) {
   if (pago === "sin-configurar") return <Banner tone="warn">Los pagos en línea aún no están habilitados. Escríbenos por WhatsApp para coordinar el pago.</Banner>;
-  if (pago === "error") return <Banner tone="error">No pudimos conectar con Mercado Pago. Intenta de nuevo en un momento.</Banner>;
+  if (pago === "error") return <Banner tone="error">No pudimos conectar con la pasarela de pago. Intenta de nuevo en un momento.</Banner>;
   if (!estado) return null;
-  if (estado === "ok" && status === "pending") return <Banner tone="info">Mercado Pago aprobó el pago. Estamos confirmándolo, en unos segundos se actualiza.</Banner>;
+  if (estado === "ok" && status === "pending") return <Banner tone="info">Flow aprobó el pago. Estamos confirmándolo, en unos segundos se actualiza.</Banner>;
   if (estado === "ok") return <Banner tone="success">Pago confirmado. Gracias por tu compra.</Banner>;
-  if (estado === "pendiente") return <Banner tone="info">Tu pago quedó en revisión por Mercado Pago. Te avisaremos por correo cuando se confirme.</Banner>;
+  if (estado === "pendiente") return <Banner tone="info">Tu pago quedó pendiente en Flow. Te avisaremos por correo cuando se confirme.</Banner>;
   if (estado === "error") return <Banner tone="error">El pago no se completó. Puedes intentar de nuevo con otro medio.</Banner>;
   return null;
 }
 
-/** Aceptación expresa del total (Ley 19.496) + inicio del pago en Mercado Pago. */
+/** Aceptación expresa del total (Ley 19.496) + inicio del pago en Flow. */
 export function PayOrder({ orderId, token, total, totalChanged }: { orderId: string; token: string; total: number; totalChanged: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -81,10 +81,10 @@ export function PayOrder({ orderId, token, total, totalChanged }: { orderId: str
     <div className="pay">
       <h2 className="h3">Pagar ahora</h2>
       {totalChanged ? <Banner tone="info">El total de tu pedido cambió (se ajustó el despacho). Revísalo antes de pagar.</Banner> : null}
-      <p>Pago seguro vía <strong>Mercado Pago</strong>: tarjeta de crédito, débito, cuotas o saldo en cuenta.</p>
+      <p>Pago seguro vía <strong>Flow</strong>: Webpay, tarjetas de crédito y débito, o transferencia.</p>
       {error ? <Banner tone="error">{error}</Banner> : null}
       <Btn type="button" size="lg" loading={pending} onClick={pay} className="w-full">Acepto el total de {formatCLP(total)} y pagar</Btn>
-      <p className="muted">Te redirigimos a Mercado Pago; Allister no ve ni guarda los datos de tu tarjeta. Confirmado el pago, tu pedido pasa a preparación.</p>
+      <p className="muted">Te redirigimos a Flow; Allister no ve ni guarda los datos de tu tarjeta. Confirmado el pago, tu pedido pasa a preparación.</p>
     </div>
   );
 }
@@ -92,10 +92,14 @@ export function PayOrder({ orderId, token, total, totalChanged }: { orderId: str
 export function CancelOrder({ orderId, token }: { orderId: string; token: string }) {
   const [pending, start] = useTransition();
   const [done, setDone] = useState(false);
+  const [failed, setFailed] = useState(false);
   if (done) return null;
   return (
-    <button type="button" className="link-underline order__cancel" disabled={pending} onClick={() => { if (confirm("¿Cancelar este pedido? Se liberará el stock reservado.")) start(async () => { const r = await cancelGuestOrder(orderId, token); if (r.ok) { setDone(true); location.reload(); } }); }}>
-      {pending ? "Cancelando…" : "Cancelar pedido"}
-    </button>
+    <div className="order__cancel">
+      <button type="button" className="link-underline" disabled={pending} onClick={() => { if (confirm("¿Cancelar este pedido? Se liberará el stock reservado.")) start(async () => { setFailed(false); const r = await cancelGuestOrder(orderId, token); if (r.ok) { setDone(true); location.reload(); } else setFailed(true); }); }}>
+        {pending ? "Cancelando…" : "Cancelar pedido"}
+      </button>
+      {failed ? <p className="field-msg field-msg--error" role="alert">No pudimos cancelar el pedido. Recarga la página o escríbenos por WhatsApp.</p> : null}
+    </div>
   );
 }

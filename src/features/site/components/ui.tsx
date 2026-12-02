@@ -1,6 +1,4 @@
-"use client";
 import type { HTMLAttributes, ReactNode } from "react";
-import { useMagnetic } from "../use-motion";
 
 export const ArrowIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -10,15 +8,14 @@ export const ArrowIcon = () => (
 
 type ButtonProps = {
   href?: string;
-  variant: "light" | "dark";
+  variant: "light" | "dark" | "ghost-light";
   children: ReactNode;
   className?: string;
   type?: "button" | "submit";
 };
 
-/** Island button: pill with a nested circular trailing icon, magnetic on hover. */
+/** Island button: pill with a nested circular trailing icon. */
 export function Button({ href, variant, children, className = "", type = "button" }: ButtonProps) {
-  const ref = useMagnetic<HTMLAnchorElement & HTMLButtonElement>();
   const cls = `btn btn--${variant} ${className}`.trim();
   const inner = (
     <>
@@ -27,9 +24,9 @@ export function Button({ href, variant, children, className = "", type = "button
     </>
   );
   if (href) {
-    return <a ref={ref} href={href} className={cls}>{inner}</a>;
+    return <a href={href} className={cls}>{inner}</a>;
   }
-  return <button ref={ref} type={type} className={cls}>{inner}</button>;
+  return <button type={type} className={cls}>{inner}</button>;
 }
 
 type EyebrowProps = HTMLAttributes<HTMLParagraphElement> & { light?: boolean; children: ReactNode };

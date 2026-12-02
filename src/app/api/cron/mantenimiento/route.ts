@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /**
  * Mantenimiento programado (Vercel Cron, ver vercel.json):
  *  - cancela pedidos pendientes con más de 48 h (devuelve el stock)
- *  - concilia con Mercado Pago los pendientes con link (webhook perdido)
+ *  - concilia con la pasarela (Flow o Mercado Pago) los pendientes con link (webhook perdido)
  *  - limpia los contadores de límites por IP
  * Vercel manda `Authorization: Bearer ${CRON_SECRET}`; sin secreto no hace nada.
  */
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const db = createAdminClient();
-  const { data: conLink } = await db.from("orders").select("id").eq("status", "pending").eq("payment_method", "mercadopago").lt("updated_at", new Date(Date.now() - 3 * 60_000).toISOString()).limit(100);
+  const { data: conLink } = await db.from("orders").select("id").eq("status", "pending").in("payment_method", ["flow", "mercadopago"]).lt("updated_at", new Date(Date.now() - 3 * 60_000).toISOString()).limit(100);
   let reconciled = 0;
   for (const { id } of conLink ?? []) if ((await reconcileOrderPayment(id)) === "paid") reconciled++;
   const { data: expired, error } = await db.rpc("expire_pending_orders", { p_hours: 48 });

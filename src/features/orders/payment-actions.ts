@@ -6,13 +6,13 @@ import { z } from "zod";
 import { safeEqualHex } from "@/lib/auth/tokens";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publicEnv } from "@/lib/env";
-import { createMPPreference, mpConfigured } from "@/lib/payments/mercadopago";
+import { createFlowPayment, flowCommerceOrder, flowConfigured } from "@/lib/payments/flow";
 
 const input = z.object({ orderId: z.string().uuid(), token: z.string().regex(/^[a-f0-9]{48}$/), acceptedTotal: z.number().int().nonnegative() });
 
 /**
- * Inicia el pago de un pedido pendiente en Mercado Pago: crea la preferencia,
- * guarda la URL en el pedido y redirige al Checkout Pro. `acceptedTotal` es el
+ * Inicia el pago de un pedido pendiente en Flow: crea el cobro, guarda la URL
+ * en el pedido y redirige a la pasarela (Webpay, tarjetas, transferencia). `acceptedTotal` es el
  * total que el comprador vio y aceptó; si cambió (envío fijado por el admin),
  * se vuelve al pedido para que lo vea antes de pagar.
  */
@@ -28,34 +28,34 @@ export async function startGuestPayment(rawOrderId: string, rawToken: string, ra
     .maybeSingle();
   if (!order || !safeEqualHex(order.guest_token, token)) redirect("/");
   const back = `/pedido/${orderId}?k=${token}`;
-  // La vuelta desde MP no lleva el token: cookie httpOnly acotada a la ruta del pedido.
+  // La vuelta desde la pasarela no lleva el token: cookie httpOnly acotada a la ruta del pedido.
   (await cookies()).set(`pedido_${orderId}`, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: `/pedido/${orderId}`, maxAge: 60 * 60 * 24 * 30 });
   if (order.status !== "pending") redirect(back);
-  if (!mpConfigured()) redirect(`${back}&pago=sin-configurar`);
+  if (!flowConfigured()) redirect(`${back}&pago=sin-configurar`);
   const amount = order.total_clp;
   if (amount !== acceptedTotal) redirect(`${back}&total=cambio`);
-  if (order.payment_url && order.payment_method === "mercadopago" && order.payment_amount_clp === amount) redirect(order.payment_url);
+  if (order.payment_url && order.payment_method === "flow" && order.payment_amount_clp === amount) redirect(order.payment_url);
 
   const origin = publicEnv.siteUrl;
-  const { data: items } = await admin.from("order_items").select("name, variant_label, quantity, unit_price_clp, image_url").eq("order_id", orderId);
+  // Si ya hubo un cobro Flow por otro monto, el nuevo necesita otro commerceOrder.
+  const commerceOrder = flowCommerceOrder(orderId, order.payment_method === "flow" && order.payment_url ? String(amount) : undefined);
   let paymentUrl: string;
   let paymentId: string;
   try {
-    const r = await createMPPreference({
-      orderId,
-      orderNumber: order.number,
-      items: (items ?? []).map((i) => ({ title: i.variant_label ? `${i.name} · ${i.variant_label}` : i.name, quantity: i.quantity, unit_price: i.unit_price_clp, picture_url: i.image_url })),
-      shipping: order.shipping_clp,
+    const r = await createFlowPayment({
+      commerceOrder,
+      subject: `Pedido #${order.number} · Allister Eyewear`,
+      amount,
       email: order.guest_email,
-      returnUrl: `${origin}/pedido/${orderId}`,
-      webhookUrl: `${origin}/api/webhooks/mercadopago`,
+      urlConfirmation: `${origin}/api/webhooks/flow`,
+      urlReturn: `${origin}/api/flow/retorno`,
     });
-    paymentUrl = r.initPoint;
-    paymentId = r.preferenceId;
+    paymentUrl = r.url;
+    paymentId = String(r.flowOrder);
   } catch (e) {
-    console.error("[mp] preferencia", e);
+    console.error("[flow] crear cobro", e instanceof Error ? e.message : e);
     redirect(`${back}&pago=error`);
   }
-  await admin.from("orders").update({ payment_method: "mercadopago", payment_id: paymentId, payment_url: paymentUrl, payment_amount_clp: amount }).eq("id", orderId);
+  await admin.from("orders").update({ payment_method: "flow", payment_id: paymentId, payment_url: paymentUrl, payment_amount_clp: amount }).eq("id", orderId);
   redirect(paymentUrl);
 }

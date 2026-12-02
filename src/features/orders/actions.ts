@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { assertAdmin, assertSuperadmin } from "@/lib/auth/session";
+import { assertAdmin, assertSuperadmin, getSessionProfile } from "@/lib/auth/session";
 import { clientIp, safeEqualHex } from "@/lib/auth/tokens";
 import { flatten, type FormState } from "@/lib/form-state";
 import type { OrderRow } from "@/lib/supabase/database.types";
 import { adminOrderSchema, guestCheckoutSchema, LEGAL_VERSION, ORDER_TRANSITIONS } from "./schemas";
-import { sendOrderMail } from "./mail";
+import { sendOrderMail, sendSaleNoticeMail } from "./mail";
+import { captureOrderAttribution } from "@/lib/analytics/server";
 
 export type GuestCheckoutState = FormState & { orderId?: string; token?: string };
 
@@ -21,6 +22,9 @@ const DB_ERRORS: Array<[RegExp, string]> = [
   [/invalid promo/i, "El código de descuento no es válido o ya venció."],
   [/guest unit limit/i, "Máximo 12 unidades por pedido. Para más, escríbenos por WhatsApp."],
   [/invalid variant/i, "Elige una opción válida del producto."],
+  [/missing option/i, "Falta elegir una opción de un producto (por ejemplo, el aumento). Quítalo del carro y agrégalo de nuevo eligiendo la opción."],
+  [/invalid option/i, "Una opción elegida ya no está disponible. Quita ese producto del carro y agrégalo de nuevo."],
+  [/instructions too long/i, "Las instrucciones especiales de un producto son muy largas (máximo 300 caracteres)."],
 ];
 function humanize(msg: string): string {
   for (const [re, out] of DB_ERRORS) {
@@ -40,7 +44,16 @@ export async function placeGuestOrder(_prev: GuestCheckoutState, formData: FormD
     return { status: "error", message: "Carrito inválido." };
   }
   const parsed = guestCheckoutSchema.safeParse({ ...Object.fromEntries(formData), items });
-  if (!parsed.success) return { status: "error", fieldErrors: flatten(parsed.error), message: "Revisa los campos marcados." };
+  if (!parsed.success) {
+    const fieldErrors = flatten(parsed.error);
+    // El carro no es un campo visible: si el problema está ahí, decirlo en el mensaje en vez de "campos marcados".
+    const cartProblem = fieldErrors.items
+      ? `Hay un problema con tu carro (${fieldErrors.items.toLowerCase().replace(/\.$/, "")}). Revísalo en el carro e intenta de nuevo.`
+      : null;
+    const onlyCart = cartProblem !== null && Object.keys(fieldErrors).every((k) => k === "items");
+    const message = onlyCart ? cartProblem : cartProblem ? `Revisa los campos marcados. ${cartProblem}` : "Revisa los campos marcados.";
+    return { status: "error", fieldErrors, message };
+  }
   const d = parsed.data;
 
   const admin = createAdminClient();
@@ -48,18 +61,23 @@ export async function placeGuestOrder(_prev: GuestCheckoutState, formData: FormD
   const { data: ok } = await admin.rpc("rate_allow", { p_key: `guest:${ip}`, p_max: 6, p_window_min: 60, p_max_day: 3000 });
   if (ok !== true) return { status: "error", message: "Demasiados intentos desde tu conexión. Espera unos minutos." };
 
+  const profile = await getSessionProfile();
+  const userId = profile && !profile.disabled && profile.email.toLowerCase() === d.email.toLowerCase() ? profile.id : null;
+
   const { data, error } = await admin.rpc("create_guest_order", {
-    p_items: d.items.map((i) => ({ product_id: i.product_id, variant: i.variant ?? null, quantity: i.quantity, unit_price_clp: i.unit_price_clp })),
+    p_items: d.items.map((i) => ({ product_id: i.product_id, variant: i.variant ?? null, options: i.options, instructions: i.instructions, quantity: i.quantity, unit_price_clp: i.unit_price_clp })),
     p_contact: { name: d.name, email: d.email, phone: d.phone },
     p_address: { street: d.street, number: d.number, apartment: d.apartment, comuna: d.comuna, city: d.city, region: d.region, postal_code: d.postal_code },
     p_request_id: d.request_id,
     p_terms_version: LEGAL_VERSION,
     p_notes: d.notes,
     p_promo_code: d.promo_code,
+    p_user_id: userId,
   });
   if (error) return { status: "error", message: humanize(error.message) };
   const row = data?.[0];
   if (!row) return { status: "error", message: "No pudimos crear el pedido." };
+  await captureOrderAttribution(row.new_order_id); // UTM + fbp/fbc/ttclid para medir ventas (no lanza)
   await sendOrderMail(row.new_order_id, "received");
   return { status: "success", orderId: row.new_order_id, token: row.access_token };
 }
@@ -108,7 +126,10 @@ export async function adminUpdateOrder(_prev: FormState, formData: FormData): Pr
   if (d.shipping_clp !== undefined && current.status === "pending") update.shipping_clp = d.shipping_clp;
   const { error } = await supabase.from("orders").update(update).eq("id", d.id);
   if (error) return { status: "error", message: error.message.includes("shipping locked") ? "El envío no se puede cambiar después del pago." : error.message };
-  if (changing && (d.status === "shipped" || d.status === "cancelled")) await sendOrderMail(d.id, d.status);
+  if (changing && d.status !== "pending") {
+    await sendOrderMail(d.id, d.status);
+    if (d.status === "paid") await sendSaleNoticeMail(d.id);
+  }
   revalidatePath(`/admin/pedidos/${d.id}`);
   revalidatePath("/admin/pedidos");
   return { status: "success", message: "Pedido actualizado." };

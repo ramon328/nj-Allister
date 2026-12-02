@@ -1,9 +1,9 @@
 "use client";
 import { useEffect } from "react";
-import Image from "next/image";
+import { SafeImage } from "@/features/catalog/ui/safe-image";
 import { formatCLP } from "@/lib/format";
 import { ArrowIcon } from "@/components/ui";
-import { cart, cartCount, cartSubtotal, drawer, lineKey, useCart, useDrawer } from "../store";
+import { cart, cartCount, cartSubtotal, drawer, lineKey, lineLabel, useCart, useDrawer } from "../store";
 
 export function CartDrawer({ freeShippingMin, shipping }: { freeShippingMin: number; shipping: number }) {
   const state = useCart();
@@ -43,10 +43,11 @@ export function CartDrawer({ freeShippingMin, shipping }: { freeShippingMin: num
                 const k = lineKey(i);
                 return (
                   <li key={k} className="line">
-                    <a href={`/lentes/${i.slug}`} className="line__img">{i.image ? <Image src={i.image} alt="" width={96} height={96} /> : null}</a>
+                    <a href={`/lentes/${i.slug}`} className="line__img" tabIndex={-1} aria-hidden="true">{i.image ? <SafeImage src={i.image} alt="" width={96} height={96} /> : null}</a>
                     <div className="line__body">
                       <a href={`/lentes/${i.slug}`} className="line__name">{i.name}</a>
-                      <p className="line__meta">{[i.colorLabel, i.variant].filter(Boolean).join(" · ") || i.sku}</p>
+                      <p className="line__meta">{lineLabel(i) || i.sku}</p>
+                      {i.instructions ? <p className="line__note">Instrucciones: {i.instructions}</p> : null}
                       <div className="line__row">
                         <div className="qty" role="group" aria-label="Cantidad">
                           <button type="button" onClick={() => cart.setQty(k, i.quantity - 1)} aria-label="Menos" disabled={i.quantity <= 1}>−</button>

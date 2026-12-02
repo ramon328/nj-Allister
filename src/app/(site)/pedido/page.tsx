@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TrackOrderForm } from "@/features/orders/ui/track-order-form";
 
-export const metadata: Metadata = { title: "Seguir mi pedido" };
+export const metadata: Metadata = { title: "Seguir mi pedido", robots: { index: false } };
 
 export default function TrackPage() {
   return (

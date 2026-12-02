@@ -1,0 +1,9 @@
+# El sitio son index.html + assets/. Lo demás es herramienta local.
+node_modules/
+card/
+wallet/
+*.mjs
+package.json
+package-lock.json
+.env*
+.vercel

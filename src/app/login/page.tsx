@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/features/auth/ui/login-form";
@@ -18,7 +19,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <img src="/assets/web/logo.png" alt="Allister Eyewear" width={160} height={62} />
         <h1 className="h3">Panel de administración</h1>
         <LoginForm next={next} error={typeof sp.error === "string" ? sp.error : undefined} />
-        <a href="/" className="link-underline">Volver a la tienda</a>
+        <Link href="/" className="link-underline">Volver a la tienda</Link>
       </div>
     </main>
   );

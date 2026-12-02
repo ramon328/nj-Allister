@@ -1,7 +1,7 @@
 "use client";
 import { useId, useMemo, useState } from "react";
 import { Field, Input, Select } from "@/components/ui";
-import { COMUNAS, REGIONES, buscarComuna, rangoPostal, validarCodigoPostal } from "@/lib/postal";
+import { COMUNAS, REGIONES, buscarComuna, validarCodigoPostal } from "@/lib/postal";
 
 /**
  * Comuna + ciudad + región + código postal con la lista oficial (346 comunas).
@@ -26,8 +26,8 @@ export function ComunaPostal({ defaults, errors }: {
     setRegion(c.region);
     if (!postal || propuesto) { setPostal(c.codigo); setPropuesto(true); }
   }
-  const errorPostal = errors.postal_code ?? (postal.length === 7 && estado && !estado.ok ? estado.motivo : undefined);
-  const hintPostal = encontrada ? `Opcional. ${encontrada.comuna}: códigos de ${rangoPostal(encontrada).desde} a ${rangoPostal(encontrada).hasta}` : "Opcional. Lo encuentras en correos.cl.";
+  const errorPostal = errors.postal_code ?? (postal.length === 7 && estado && !estado.ok && estado.comuna ? estado.motivo : undefined);
+  const hintPostal = encontrada ? `Opcional. Código general de ${encontrada.comuna}: ${encontrada.codigo}. El exacto de tu calle está en correos.cl.` : "Opcional. Lo encuentras en correos.cl.";
 
   return (
     <>

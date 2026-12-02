@@ -1,121 +1,30 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { announcements, links, menuLinks } from "../data";
-import { useFinePointer, useReducedMotion } from "../use-motion";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { announcements } from "../data";
+import type { MenuItem } from "@/features/cms/schemas";
 import { gsap, lockScroll, reduced } from "../motion";
 import { CartButton } from "@/features/cart/ui/cart-button";
-
-/* ------------------------------------------------------------------------
-   Preloader — counter, bar, then the whole panel peels upward
-   ------------------------------------------------------------------------ */
-export function Loader({ onDone }: { onDone: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [gone, setGone] = useState(false);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (reduced()) { setGone(true); onDone(); return; }
-
-    document.body.classList.add("is-locked");
-    const num = el.querySelector<HTMLElement>(".loader__num")!;
-    const bar = el.querySelector<HTMLElement>(".loader__bar span")!;
-    const mark = el.querySelector<HTMLElement>(".loader__mark")!;
-    const text = el.querySelector<HTMLElement>(".loader__text")!;
-    const counter = { v: 0 };
-    let cancelled = false;
-
-    const tl = gsap.timeline({
-      onComplete: () => {
-        if (cancelled) return;
-        document.body.classList.remove("is-locked");
-        setGone(true);
-        onDone();
-      },
-    });
-    tl.from(mark, { scale: 0.7, opacity: 0, duration: 1.1, ease: "expo.out" }, 0)
-      .from(text, { y: 14, opacity: 0, duration: 0.9 }, 0.15)
-      .to(counter, {
-        v: 100, duration: 1.7, ease: "power3.inOut",
-        onUpdate: () => { num.textContent = String(Math.round(counter.v)).padStart(3, "0"); },
-      }, 0.1)
-      .fromTo(bar, { scaleX: 0 }, { scaleX: 1, duration: 1.7, ease: "power3.inOut" }, 0.1)
-      .to([mark, text, num], { y: -40, opacity: 0, duration: 0.7, ease: "power3.in", stagger: 0.05 }, "+=0.1")
-      .to(el, { yPercent: -100, duration: 1.2, ease: "expo.inOut" }, "-=0.35");
-
-    return () => { cancelled = true; tl.kill(); };
-  }, [onDone]);
-
-  if (gone) return null;
-  return (
-    <div ref={ref} className="loader" aria-hidden="true">
-      <div className="loader__mark">
-        <svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
-          <circle cx="50" cy="50" r="44" stroke="currentColor" strokeWidth="6" />
-          <path d="M43 26h14l13 46h-9l-3-11H42l-3 11h-9l13-46zm2 27h10l-5-18-5 18z" fill="currentColor" />
-        </svg>
-      </div>
-      <p className="loader__text">Allister Eyewear<sup>®</sup></p>
-      <div className="loader__bar"><span /></div>
-      <span className="loader__num">000</span>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------------
-   Custom cursor with contextual label (desktop only)
-   ------------------------------------------------------------------------ */
-export function Cursor() {
-  const ref = useRef<HTMLDivElement>(null);
-  const fine = useFinePointer();
-  const reduce = useReducedMotion();
-
-  useEffect(() => {
-    const cursor = ref.current;
-    if (!cursor || !fine || reduce) return;
-    const dot = cursor.querySelector<HTMLElement>(".cursor__dot")!;
-    const ring = cursor.querySelector<HTMLElement>(".cursor__ring")!;
-    const label = cursor.querySelector<HTMLElement>(".cursor__label")!;
-    const dx = gsap.quickTo(dot, "x", { duration: 0.12, ease: "power3" });
-    const dy = gsap.quickTo(dot, "y", { duration: 0.12, ease: "power3" });
-    const rx = gsap.quickTo(ring, "x", { duration: 0.45, ease: "power3" });
-    const ry = gsap.quickTo(ring, "y", { duration: 0.45, ease: "power3" });
-
-    const onMove = (e: PointerEvent) => {
-      dx(e.clientX); dy(e.clientY); rx(e.clientX); ry(e.clientY);
-      cursor.classList.remove("is-hidden");
-    };
-    const onLeave = () => cursor.classList.add("is-hidden");
-    const onOver = (e: PointerEvent) => {
-      const t = e.target as HTMLElement;
-      const labelled = t.closest<HTMLElement>("[data-cursor]");
-      const hover = t.closest("a, button, .card, .hscroll figure");
-      cursor.classList.toggle("is-hover", Boolean(hover) && !labelled);
-      cursor.classList.toggle("is-label", Boolean(labelled));
-      if (labelled) label.textContent = labelled.dataset.cursor ?? "";
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    document.addEventListener("pointerleave", onLeave);
-    document.addEventListener("pointerover", onOver);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      document.removeEventListener("pointerleave", onLeave);
-      document.removeEventListener("pointerover", onOver);
-    };
-  }, [fine, reduce]);
-
-  return (
-    <div ref={ref} className="cursor is-hidden" aria-hidden="true">
-      <span className="cursor__dot" />
-      <span className="cursor__ring"><span className="cursor__label" /></span>
-    </div>
-  );
-}
+import { UserMenu } from "@/features/account/ui/user-menu";
+import { SiteImg } from "./site-img";
 
 /* ------------------------------------------------------------------------
    Top bar: announcement strip + floating pill nav + fullscreen menu
    ------------------------------------------------------------------------ */
-export function TopBar({ announcements: announce }: { announcements?: string[] }) {
+/** Datos del CMS que necesita la barra (el layout los lee en el servidor). */
+export type TopBarContent = {
+  logoUrl: string;
+  brandName: string;
+  header: MenuItem[];
+  mobile: MenuItem[];
+  phone: string;
+  whatsappUrl: string;
+  email: string;
+  socials: { instagram: string; tiktok: string; facebook: string };
+};
+
+export function TopBar({ announcements: announce, content }: { announcements?: string[]; content: TopBarContent }) {
+  const { header, mobile: menuLinks } = content;
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -142,7 +51,6 @@ export function TopBar({ announcements: announce }: { announcements?: string[] }
 
   useEffect(() => {
     lockScroll(open);
-    if (open) setHidden(false);
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -171,31 +79,29 @@ export function TopBar({ announcements: announce }: { announcements?: string[] }
         </div>
         <div className="nav">
           <div className="nav__pill">
-            <a href="/" className="nav__logo" aria-label="Allister Eyewear, inicio">
-              <img src="/assets/web/logo.png" alt="Allister Eyewear" width="180" height="70" />
-            </a>
+            <Link href="/" className="nav__logo" aria-label={`${content.brandName}, inicio`} onClick={() => setOpen(false)}>
+              <SiteImg src={content.logoUrl} alt={content.brandName} width={1117} height={360} sizes="110px" eager />
+            </Link>
             <nav className="nav__links" aria-label="Principal">
-              <a href={links.luxe}>Sol</a>
-              <a href={links.azul}>Lectura</a>
-              <a href={links.lookbook}>Lookbook</a>
-              <a href={links.about}>Quiénes somos</a>
-              <a href={links.blog}>Blog</a>
-              <a href={links.oferta} className="nav__offer">Ofertas</a>
+              {header.map((l, i) => <a key={i} href={l.href} className={l.highlight ? "nav__offer" : undefined}>{l.label}</a>)}
             </nav>
             <div className="nav__actions">
-              <a href={links.search} className="nav__icon" aria-label="Buscar">
+              <SearchForm className="nav__search" id="buscar-top" />
+              <a href={SEARCH} className="nav__icon nav__icon--search" aria-label="Buscar en el catálogo">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg>
               </a>
-              <a href={links.account} className="nav__icon" aria-label="Seguir mi pedido">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16v13H4zM4 7l2-3h12l2 3M9 11h6" /></svg>
-              </a>
+              <UserMenu />
               <CartButton />
               <button
                 className="nav__burger"
                 aria-label={open ? "Cerrar menú" : "Abrir menú"}
                 aria-expanded={open}
                 aria-controls="menu"
-                onClick={() => setOpen((v) => !v)}
+                onClick={() => {
+                  // Al abrir el menú el header vuelve a mostrarse (se hace aquí y no en un efecto).
+                  if (!open) setHidden(false);
+                  setOpen((v) => !v);
+                }}
               >
                 <span /><span />
               </button>
@@ -206,29 +112,43 @@ export function TopBar({ announcements: announce }: { announcements?: string[] }
 
       <div className={`menu ${open ? "is-open" : ""}`} id="menu" aria-hidden={!open}>
         <div className="menu__inner">
+          <SearchForm className="menu__search" id="buscar-menu" />
           <nav className="menu__links" aria-label="Menú móvil">
             {menuLinks.map((l, i) => (
-              <a key={l.href} href={l.href} style={{ "--i": i } as React.CSSProperties} onClick={() => setOpen(false)}>
+              <a key={i} href={l.href} className={l.highlight ? "nav__offer" : undefined} style={{ "--i": i } as React.CSSProperties} onClick={() => setOpen(false)}>
                 <small>{String(i + 1).padStart(2, "0")}</small>{l.label}
               </a>
             ))}
           </nav>
           <div className="menu__aside" style={{ "--i": menuLinks.length } as React.CSSProperties}>
             <div className="menu__img">
-              <img src="/assets/web/banner-luxe-ryder-mujer.jpg" alt="Mujer con anteojos Ryder espejados de Allister" loading="lazy" />
+              <SiteImg src="/assets/web/banner-luxe-ryder-mujer.jpg" alt="Mujer con anteojos Ryder espejados de Allister" sizes="(max-width: 900px) 90vw, 30vw" />
             </div>
             <p className="menu__contact">
-              <a href={links.whatsapp}>+56 9 7879 2683</a>
-              <a href={links.email}>contacto@allister-eyewear.com</a>
+              <a href={content.whatsappUrl}>{content.phone}</a>
+              <a href={`mailto:${content.email}`}>{content.email}</a>
             </p>
             <p className="menu__social">
-              <a href={links.instagram}>Instagram</a>
-              <a href={links.tiktok}>TikTok</a>
-              <a href={links.facebook}>Facebook</a>
+              {content.socials.instagram ? <a href={content.socials.instagram}>Instagram</a> : null}
+              {content.socials.tiktok ? <a href={content.socials.tiktok}>TikTok</a> : null}
+              {content.socials.facebook ? <a href={content.socials.facebook}>Facebook</a> : null}
             </p>
           </div>
         </div>
       </div>
     </>
+  );
+}
+
+const SEARCH = "/coleccion";
+
+/** Búsqueda nativa (GET a /coleccion?q=): funciona sin JS y reutiliza el filtro del catálogo. */
+function SearchForm({ className, id }: { className: string; id: string }) {
+  return (
+    <form action={SEARCH} method="get" role="search" className={className}>
+      <label htmlFor={id} className="sr-only">Buscar anteojos</label>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg>
+      <input id={id} type="search" name="q" placeholder="Buscar anteojos" minLength={2} maxLength={60} autoComplete="off" enterKeyHint="search" />
+    </form>
   );
 }

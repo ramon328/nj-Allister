@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { productOptionsSchema } from "./options";
 
 const optional = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : null));
 const httpsOrLocal = (v: string) => /^https:\/\/.+/.test(v) || /^\/assets\/.+/.test(v);
@@ -22,6 +23,22 @@ export const productSchema = z.object({
   featured: z.string().optional().transform((v) => v === "on"),
   tags: z.string().optional().transform((v) => (v ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean).slice(0, 20)),
   collections: z.array(z.string().uuid()).optional().default([]),
+  // Opciones (0010). Ausentes del FormData = no se tocan (el asistente edita sin enviarlas).
+  options: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      if (v === undefined) return undefined;
+      try {
+        return JSON.parse(v || "[]") as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Opciones inválidas" });
+        return z.NEVER;
+      }
+    })
+    .pipe(productOptionsSchema.optional()),
+  lens_info: z.string().trim().max(1200, "Máximo 1.200 caracteres").optional().transform((v) => (v === undefined ? undefined : v || null)),
+  option_preset_id: z.string().optional().transform((v) => (v === undefined ? undefined : v || null)).refine((v) => !v || z.string().uuid().safeParse(v).success, "Preset inválido"),
 }).refine((d) => !d.compare_price_clp || d.compare_price_clp > d.price_clp, { path: ["compare_price_clp"], message: "Debe ser mayor al precio" });
 
 export type ProductInput = z.infer<typeof productSchema>;
@@ -49,7 +66,34 @@ export const promoSchema = z.object({
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,20}$/, "3 a 20 letras o números"),
   discount_pct: z.coerce.number().int().min(1).max(90),
   min_subtotal_clp: z.coerce.number().int().min(0).default(0),
-  max_uses: z.coerce.number().int().min(1).optional().transform((v) => (v ? v : null)),
+  // Vacío (input del form) o ausente (asistente con null) = sin límite. Sin el preprocess, "" se coerciona a 0 y falla min(1).
+  max_uses: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.coerce.number().int().min(1).optional()).transform((v) => v ?? null),
   expires_at: z.string().optional().transform((v) => (v ? new Date(v).toISOString() : null)),
   active: z.string().optional().transform((v) => v === "on"),
 });
+
+export const presetSchema = z.object({
+  id: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,63}$/, "Slug: minúsculas, números y guiones"),
+  name: z.string().trim().min(1, "Nombre").max(80),
+  options: z
+    .string()
+    .transform((v, ctx) => {
+      try {
+        return JSON.parse(v || "[]") as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Opciones inválidas" });
+        return z.NEVER;
+      }
+    })
+    .pipe(productOptionsSchema),
+  lens_info: z.string().trim().max(1200, "Máximo 1.200 caracteres").optional().transform((v) => v || null),
+});
+
+export const bulkPresetSchema = z.object({
+  preset_id: z.string().uuid("Elige un preset."),
+  collection_id: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
+  kind: z.enum(["sol", "optico", "lectura"]).optional().or(z.literal("").transform(() => undefined)),
+  mode: z.enum(["aplicar", "quitar"]),
+}).refine((d) => d.collection_id || d.kind, { message: "Elige una colección o un tipo.", path: ["collection_id"] });
+export type BulkPresetInput = z.infer<typeof bulkPresetSchema>;

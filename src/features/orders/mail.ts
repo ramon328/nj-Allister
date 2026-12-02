@@ -1,87 +1,133 @@
 import "server-only";
-import { sendMail, mailConfigured } from "@/lib/mail";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publicEnv } from "@/lib/env";
-import { formatCLP } from "@/lib/format";
+import { getMailBrand, getMailSettings } from "@/features/mail/settings";
+import { deliver, logSkipped } from "@/features/mail/send";
+import { renderOrderEmail, renderSaleNotice } from "@/features/mail/templates";
+import type { MailItem, OrderMailData, OrderMailKind } from "@/features/mail/types";
 
-export type MailKind = "received" | "paid" | "shipped" | "cancelled";
+export type MailKind = OrderMailKind;
 
-const SUBJECT: Record<MailKind, (n: number) => string> = {
-  received: (n) => `Recibimos tu pedido #${n} · Allister Eyewear`,
-  paid: (n) => `Pago confirmado · Pedido #${n}`,
-  shipped: (n) => `Tu pedido #${n} va en camino`,
-  cancelled: (n) => `Pedido #${n} cancelado`,
-};
-const INTRO: Record<MailKind, string> = {
-  received: "Reservamos tus anteojos. Para confirmar el pedido, paga desde el enlace de abajo. El enlace también sirve para seguir tu pedido.",
-  paid: "Tu pago fue confirmado. Estamos preparando tu pedido y te avisaremos cuando salga.",
-  shipped: "Tu pedido salió a despacho. Si hay número de seguimiento, lo encuentras más abajo.",
-  cancelled: "Tu pedido fue cancelado y las unidades volvieron a estar disponibles. Si fue un error, vuelve a comprar cuando quieras.",
-};
+const PAYMENT_LABEL: Record<string, string> = { flow: "Flow · Webpay", mercadopago: "Mercado Pago" };
 
-function esc(s: string) {
-  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+function absoluteUrl(url: string | null): string | null {
+  if (!url) return null;
+  if (/^https?:\/\//i.test(url)) return url;
+  if (url.startsWith("/")) return `${publicEnv.siteUrl}${url}`;
+  return null;
 }
 
-function layout(title: string, body: string, cta?: { href: string; label: string }) {
-  return `<!doctype html><html lang="es"><body style="margin:0;background:#f4efe7;font-family:Helvetica,Arial,sans-serif;color:#151311">
-  <div style="max-width:560px;margin:0 auto;padding:32px 20px">
-    <p style="font-size:11px;letter-spacing:.25em;text-transform:uppercase;color:#5e5750;margin:0 0 20px">Allister Eyewear®</p>
-    <h1 style="font-size:26px;line-height:1.1;margin:0 0 14px;font-weight:600">${title}</h1>
-    ${body}
-    ${cta ? `<p style="margin:26px 0"><a href="${cta.href}" style="display:inline-block;background:#151311;color:#f4efe7;text-decoration:none;padding:13px 22px;border-radius:999px;font-size:14px">${esc(cta.label)}</a></p>` : ""}
-    <p style="font-size:12px;color:#948c82;margin-top:32px">Allister Eyewear · Av. Sergio Viera de Mello 4524, Macul, Santiago · contacto@allister-eyewear.com · WhatsApp +56 9 7879 2683</p>
-  </div></body></html>`;
+/** Carga el pedido con sus productos (y fotos) en el formato de las plantillas. */
+export async function loadOrderMailData(orderId: string): Promise<OrderMailData | null> {
+  const db = createAdminClient();
+  const { data: o } = await db
+    .from("orders")
+    .select("id, number, created_at, guest_email, guest_name, guest_phone, guest_token, subtotal_clp, discount_clp, shipping_clp, total_clp, tracking, address, payment_method")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (!o) return null;
+  const { data: rows } = await db.from("order_items").select("product_id, name, sku, variant_label, instructions, quantity, unit_price_clp, image_url").eq("order_id", orderId);
+  const items = rows ?? [];
+  // Foto del producto si el ítem no guardó una.
+  const missing = [...new Set(items.filter((i) => !i.image_url).map((i) => i.product_id))];
+  const productImg = new Map<string, string | null>();
+  if (missing.length) {
+    const { data: prods } = await db.from("products").select("id, image_url").in("id", missing);
+    for (const p of prods ?? []) productImg.set(p.id, p.image_url);
+  }
+  const mailItems: MailItem[] = items.map((i) => ({
+    name: i.name,
+    sku: i.sku,
+    // Las instrucciones especiales del producto viajan junto a la opción elegida.
+    variantLabel: [i.variant_label, i.instructions ? `Instrucciones: ${i.instructions}` : null].filter(Boolean).join(" · ") || null,
+    quantity: i.quantity,
+    unitPriceClp: i.unit_price_clp,
+    imageUrl: absoluteUrl(i.image_url ?? productImg.get(i.product_id) ?? null),
+  }));
+  const a = o.address;
+  return {
+    orderId: o.id,
+    number: o.number,
+    createdAt: o.created_at,
+    customerName: o.guest_name,
+    customerEmail: o.guest_email,
+    customerPhone: o.guest_phone || null,
+    items: mailItems,
+    subtotalClp: o.subtotal_clp,
+    discountClp: o.discount_clp,
+    shippingClp: o.shipping_clp,
+    totalClp: o.total_clp,
+    address: { street: a?.street ?? null, number: a?.number ?? null, apartment: a?.apartment ?? null, comuna: a?.comuna ?? null, region: a?.region ?? null },
+    tracking: o.tracking,
+    paymentLabel: o.payment_method ? (PAYMENT_LABEL[o.payment_method] ?? o.payment_method) : null,
+    orderUrl: `${publicEnv.siteUrl}/pedido/${o.id}?k=${o.guest_token}`,
+    adminUrl: `${publicEnv.siteUrl}/admin/pedidos/${o.id}`,
+  };
 }
 
-/** Correo por estado de pedido. Idempotente por (pedido, tipo). */
-export async function sendOrderMail(orderId: string, kind: MailKind): Promise<void> {
-  if (!mailConfigured()) return;
+/**
+ * Correo al cliente por estado de pedido. Idempotente por (pedido, tipo) vía mail_log.
+ * Nunca lanza: un fallo de correo no puede romper pedidos ni pagos.
+ */
+export async function sendOrderMail(orderId: string, kind: OrderMailKind): Promise<void> {
   try {
-    const admin = createAdminClient();
-    const { data: o } = await admin.from("orders").select("id, number, status, guest_email, guest_name, guest_token, subtotal_clp, discount_clp, shipping_clp, total_clp, tracking, address").eq("id", orderId).maybeSingle();
-    if (!o) return;
-    const { data: items } = await admin.from("order_items").select("name, variant_label, quantity, unit_price_clp").eq("order_id", orderId);
-    const link = `${publicEnv.siteUrl}/pedido/${o.id}?k=${o.guest_token}`;
-    const rows = (items ?? []).map((i) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e6dfd2">${esc(i.name)}${i.variant_label ? ` · ${esc(i.variant_label)}` : ""} × ${i.quantity}</td><td style="padding:6px 0;border-bottom:1px solid #e6dfd2;text-align:right">${formatCLP(i.unit_price_clp * i.quantity)}</td></tr>`).join("");
-    const totals = `<tr><td style="padding-top:10px;color:#5e5750">Productos</td><td style="padding-top:10px;text-align:right">${formatCLP(o.subtotal_clp)}</td></tr>
-      ${o.discount_clp > 0 ? `<tr><td style="color:#5e5750">Descuento</td><td style="text-align:right">−${formatCLP(o.discount_clp)}</td></tr>` : ""}
-      <tr><td style="color:#5e5750">Despacho</td><td style="text-align:right">${o.shipping_clp > 0 ? formatCLP(o.shipping_clp) : "Gratis"}</td></tr>
-      <tr><td style="padding-top:8px;font-weight:600">Total</td><td style="padding-top:8px;text-align:right;font-weight:600">${formatCLP(o.total_clp)}</td></tr>`;
-    const a = o.address as Record<string, string | null>;
-    const body = `<p style="font-size:15px;line-height:1.55">Hola ${esc(o.guest_name)}. ${INTRO[kind]}</p>
-      <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:16px">${rows}${totals}</table>
-      ${kind === "shipped" && o.tracking ? `<p style="font-size:14px;margin-top:16px"><strong>Seguimiento:</strong> ${esc(o.tracking)}</p>` : ""}
-      <p style="font-size:13px;color:#5e5750;margin-top:16px">Entrega: ${esc(`${a.street ?? ""} ${a.number ?? ""}${a.apartment ? `, ${a.apartment}` : ""}, ${a.comuna ?? ""}, ${a.region ?? ""}`)}</p>`;
-    await sendMail({
-      to: o.guest_email,
-      subject: SUBJECT[kind](o.number),
-      html: layout(SUBJECT[kind](o.number).replace(" · Allister Eyewear", ""), body, kind === "received" ? { href: link, label: "Pagar y seguir mi pedido" } : { href: link, label: "Ver mi pedido" }),
-      idempotencyKey: `pedido-${o.id}-${kind}`,
-    });
+    const settings = await getMailSettings();
+    if (!settings.enabled[kind]) {
+      await logSkipped({ template_key: kind, order_id: orderId, reason: "Plantilla desactivada en /admin/correo." });
+      return;
+    }
+    const data = await loadOrderMailData(orderId);
+    if (!data) return;
+    const brand = await getMailBrand(settings);
+    const mail = renderOrderEmail(kind, data, brand, settings.overrides[kind]);
+    await deliver({ settings, templateKey: kind, orderId, to: [data.customerEmail], mail, idempotencyKey: `pedido-${orderId}-${kind}` });
   } catch (e) {
-    console.error("[mail] pedido", orderId, kind, e);
+    console.error("[mail] pedido", orderId, kind, e instanceof Error ? e.message : e);
   }
 }
 
-/** Aviso interno de venta al negocio. */
-export async function sendSaleNoticeMail(orderId: string): Promise<void> {
-  const to = process.env.MAIL_NOTIFY;
-  if (!mailConfigured() || !to) return;
+/**
+ * Reenvío manual (panel/asistente) de una plantilla al cliente del pedido. Sin clave de idempotencia:
+ * el envío automático ya quedó registrado y este se registra aparte como `reenvio:<tipo>`.
+ * Respeta la plantilla desactivada. Nunca lanza.
+ */
+export async function resendOrderMail(orderId: string, kind: OrderMailKind): Promise<{ status: "sent" | "failed" | "skipped" | "duplicate"; message: string }> {
   try {
-    const admin = createAdminClient();
-    const { data: o } = await admin.from("orders").select("number, guest_name, guest_email, guest_phone, total_clp, address").eq("id", orderId).maybeSingle();
-    if (!o) return;
-    const { data: items } = await admin.from("order_items").select("name, sku, variant_label, quantity").eq("order_id", orderId);
-    const a = o.address as Record<string, string | null>;
-    const list = (items ?? []).map((i) => `<li>${esc(i.name)} (${esc(i.sku)})${i.variant_label ? ` · ${esc(i.variant_label)}` : ""} × ${i.quantity}</li>`).join("");
-    await sendMail({
-      to,
-      subject: `Venta confirmada · Pedido #${o.number} · ${formatCLP(o.total_clp)}`,
-      html: layout(`Nuevo pedido pagado #${o.number}`, `<p><strong>${esc(o.guest_name)}</strong> · ${esc(o.guest_email)} · ${esc(o.guest_phone)}</p><ul>${list}</ul><p>${esc(`${a.street ?? ""} ${a.number ?? ""}${a.apartment ? `, ${a.apartment}` : ""}, ${a.comuna ?? ""}, ${a.region ?? ""}`)}</p>`, { href: `${publicEnv.siteUrl}/admin/pedidos/${orderId}`, label: "Abrir en el panel" }),
-      idempotencyKey: `venta-${orderId}`,
-    });
+    const settings = await getMailSettings();
+    if (!settings.enabled[kind]) return { status: "skipped", message: "La plantilla está desactivada en /admin/correo." };
+    const data = await loadOrderMailData(orderId);
+    if (!data) return { status: "failed", message: "Pedido no encontrado." };
+    const brand = await getMailBrand(settings);
+    const mail = renderOrderEmail(kind, data, brand, settings.overrides[kind]);
+    const r = await deliver({ settings, templateKey: `reenvio:${kind}`, orderId, to: [data.customerEmail], mail, idempotencyKey: null });
+    if (r.status === "sent") return { status: "sent", message: `Correo reenviado a ${data.customerEmail}${r.provider === "resend" ? " (vía Resend)" : ""}.` };
+    if (r.status === "skipped") return { status: "skipped", message: "No hay una cuenta de correo conectada." };
+    return { status: r.status, message: `No se pudo enviar: ${r.error ?? "error desconocido"}` };
   } catch (e) {
-    console.error("[mail] aviso venta", orderId, e);
+    console.error("[mail] reenvío", orderId, kind, e instanceof Error ? e.message : e);
+    return { status: "failed", message: "No se pudo enviar el correo." };
+  }
+}
+
+/** Aviso interno de venta a los destinatarios configurados (o MAIL_NOTIFY). */
+export async function sendSaleNoticeMail(orderId: string): Promise<void> {
+  try {
+    const settings = await getMailSettings();
+    if (!settings.enabled.sale_notice) {
+      await logSkipped({ template_key: "sale_notice", order_id: orderId, reason: "Aviso de venta desactivado en /admin/correo." });
+      return;
+    }
+    const to = settings.notifyEmails.length ? settings.notifyEmails : (process.env.MAIL_NOTIFY ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    if (!to.length) {
+      await logSkipped({ template_key: "sale_notice", order_id: orderId, reason: "Sin destinatarios para el aviso de venta." });
+      return;
+    }
+    const data = await loadOrderMailData(orderId);
+    if (!data) return;
+    const brand = await getMailBrand(settings);
+    const mail = renderSaleNotice(data, brand, settings.overrides.sale_notice);
+    await deliver({ settings, templateKey: "sale_notice", orderId, to, mail, idempotencyKey: `venta-${orderId}` });
+  } catch (e) {
+    console.error("[mail] aviso venta", orderId, e instanceof Error ? e.message : e);
   }
 }

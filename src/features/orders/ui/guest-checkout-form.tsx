@@ -1,19 +1,21 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Banner, Btn, Field, Input, Textarea } from "@/components/ui";
+import { ArrowIcon, Banner, Btn, Field, Input, Textarea, useFocusFirstError } from "@/components/ui";
 import { formatCLP } from "@/lib/format";
-import { cart, cartSubtotal, useCart } from "@/features/cart/store";
+import { cart, cartSubtotal, lineKey, lineLabel, useCart } from "@/features/cart/store";
 import { checkPromo, placeGuestOrder, type GuestCheckoutState } from "../actions";
+import { FreeShippingHint } from "@/features/cart/ui/free-shipping";
 import { ComunaPostal } from "./comuna-postal";
 
 /** Compra sin registro: contacto + dirección + descuento en un solo paso. */
-export function GuestCheckoutForm({ freeShippingMin, shipping }: { freeShippingMin: number; shipping: number }) {
+export function GuestCheckoutForm({ freeShippingMin, shipping, defaultEmail }: { freeShippingMin: number; shipping: number; defaultEmail?: string }) {
   const state = useCart();
   const router = useRouter();
-  const requestId = useRef<string>("");
-  if (!requestId.current && typeof crypto !== "undefined") requestId.current = crypto.randomUUID();
+  const formRef = useRef<HTMLFormElement>(null);
+  // Id de idempotencia: se crea en el primer envío y se reutiliza en los reintentos (refs solo fuera del render).
+  const requestId = useRef<string | null>(null);
   const [saved, setSaved] = useState<Record<string, string>>({});
   const [promo, setPromo] = useState("");
   const [pct, setPct] = useState(0);
@@ -21,6 +23,8 @@ export function GuestCheckoutForm({ freeShippingMin, shipping }: { freeShippingM
   const [checking, setChecking] = useState(false);
   const [result, action, pending] = useActionState(
     async (prev: GuestCheckoutState, fd: FormData) => {
+      requestId.current ??= crypto.randomUUID();
+      fd.set("request_id", requestId.current);
       setSaved(Object.fromEntries([...fd.entries()].filter((e): e is [string, string] => typeof e[1] === "string")));
       const r = await placeGuestOrder(prev, fd);
       if (r.status === "success" && r.orderId && r.token) {
@@ -36,28 +40,34 @@ export function GuestCheckoutForm({ freeShippingMin, shipping }: { freeShippingM
   const ship = subtotal - discount >= freeShippingMin ? 0 : shipping;
   const total = subtotal - discount + ship;
   const fe = result.fieldErrors ?? {};
-  const itemsJson = JSON.stringify(state.items.map((i) => ({ product_id: i.productId, variant: i.variant ?? null, quantity: i.quantity, unit_price_clp: i.price })));
+  const itemsJson = JSON.stringify(state.items.map((i) => ({ product_id: i.productId, variant: i.variant ?? null, options: i.options ?? [], instructions: i.instructions ?? null, quantity: i.quantity, unit_price_clp: i.price })));
 
-  useEffect(() => {
-    if (result.status === "error") document.querySelector(".banner--error")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [result]);
+  useFocusFirstError(formRef, result);
 
   async function applyPromo() {
-    if (!promo.trim()) return;
+    if (!promo.trim()) {
+      setPromoMsg("Escribe un código para aplicarlo.");
+      return;
+    }
     setChecking(true);
     const p = await checkPromo(promo, subtotal);
     setChecking(false);
     setPct(p);
-    setPromoMsg(p > 0 ? `${p}% de descuento aplicado.` : "Código no válido o vencido.");
+    setPromoMsg(p > 0 ? `Listo: ${p}% de descuento aplicado.` : "Ese código no es válido o ya venció. Revisa que esté bien escrito.");
   }
 
   if (state.items.length === 0) {
-    return <Banner tone="info">Tu carro está vacío. <a href="/coleccion" className="link-underline">Ver la colección</a></Banner>;
+    return (
+      <div className="empty">
+        <p className="empty__title">Tu carro está vacío.</p>
+        <p className="muted">Agrega unos anteojos para continuar con la compra.</p>
+        <a href="/coleccion" className="btn btn--dark"><span>Ver la colección</span><i className="btn__icon"><ArrowIcon /></i></a>
+      </div>
+    );
   }
 
   return (
-    <form action={action} className="checkout" noValidate>
-      <input type="hidden" name="request_id" value={requestId.current} />
+    <form ref={formRef} action={action} className="checkout" noValidate>
       <input type="hidden" name="items" value={itemsJson} />
       <input type="hidden" name="promo_code" value={pct > 0 ? promo.trim().toUpperCase() : ""} />
       <div className="checkout__main">
@@ -68,7 +78,7 @@ export function GuestCheckoutForm({ freeShippingMin, shipping }: { freeShippingM
             <Field label="Teléfono" name="phone" hint="Para coordinar la entrega." error={fe.phone}><Input name="phone" defaultValue={saved.phone ?? ""} type="tel" inputMode="tel" autoComplete="tel" placeholder="+56 9 1234 5678" required error={fe.phone} /></Field>
           </div>
           <Field label="Correo" name="email" hint="Ahí te mandamos el enlace para pagar y seguir el pedido." error={fe.email}>
-            <Input name="email" type="email" inputMode="email" autoComplete="email" defaultValue={saved.email ?? ""} placeholder="tu@correo.cl" required error={fe.email} />
+            <Input name="email" type="email" inputMode="email" autoComplete="email" defaultValue={saved.email ?? defaultEmail ?? ""} placeholder="tu@correo.cl" required error={fe.email} />
           </Field>
         </section>
 
@@ -86,17 +96,19 @@ export function GuestCheckoutForm({ freeShippingMin, shipping }: { freeShippingM
         <section className="checkout__block">
           <h2 className="h3"><em>03</em> Código de descuento</h2>
           <div className="promo">
-            <Input name="promo_input" value={promo} onChange={(e) => { setPromo(e.target.value.toUpperCase()); setPct(0); setPromoMsg(null); }} placeholder="HOLA10" aria-label="Código de descuento" />
-            <Btn type="button" variant="ghost" icon={false} loading={checking} onClick={applyPromo}>Aplicar</Btn>
+            <Input name="promo_input" value={promo} onChange={(e) => { setPromo(e.target.value.toUpperCase()); setPct(0); setPromoMsg(null); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void applyPromo(); } }} placeholder="Ej.: HOLA10" aria-label="Código de descuento" aria-describedby={promoMsg ? "promo-msg" : undefined} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+            <Btn type="button" variant="ghost" icon={false} loading={checking} onClick={applyPromo}>{checking ? "Validando…" : "Aplicar"}</Btn>
           </div>
-          {promoMsg ? <p className={`field-msg ${pct > 0 ? "field-msg--ok" : "field-msg--error"}`}>{promoMsg}</p> : null}
+          <p id="promo-msg" className={`field-msg ${promoMsg ? (pct > 0 ? "field-msg--ok" : "field-msg--error") : ""}`} aria-live="polite">{promoMsg ?? "Opcional. Se descuenta antes de pagar."}</p>
         </section>
 
-        <label className="check check--dark">
-          <input type="checkbox" name="terms" required />
-          <span>Acepto los <a href="/terminos" target="_blank" rel="noopener">términos y condiciones</a> y la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</span>
-        </label>
-        {fe.terms ? <p className="field-msg field-msg--error">{fe.terms}</p> : null}
+        <div className="checkout__terms">
+          <label className="check check--dark">
+            <input type="checkbox" name="terms" required defaultChecked={saved.terms === "on"} aria-invalid={Boolean(fe.terms)} aria-describedby={fe.terms ? "terms-msg" : undefined} />
+            <span>Acepto los <a href="/terminos" target="_blank" rel="noopener">términos y condiciones</a> y la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</span>
+          </label>
+          {fe.terms ? <p id="terms-msg" className="field-msg field-msg--error" role="alert">{fe.terms}</p> : null}
+        </div>
         {result.status === "error" && result.message ? <Banner tone="error">{result.message}</Banner> : null}
       </div>
 
@@ -104,9 +116,9 @@ export function GuestCheckoutForm({ freeShippingMin, shipping }: { freeShippingM
         <h2 className="h3">Resumen</h2>
         <ul className="summary">
           {state.items.map((i) => (
-            <li key={`${i.productId}${i.variant ?? ""}`}>
+            <li key={lineKey(i)}>
               <span className="summary__img">{i.image ? <Image src={i.image} alt="" width={64} height={64} /> : null}<b>{i.quantity}</b></span>
-              <span className="summary__name">{i.name}<small>{[i.colorLabel, i.variant].filter(Boolean).join(" · ")}</small></span>
+              <span className="summary__name">{i.name}<small>{lineLabel(i)}</small>{i.instructions ? <small className="summary__note">Instrucciones: {i.instructions}</small> : null}</span>
               <span className="summary__price">{formatCLP(i.price * i.quantity)}</span>
             </li>
           ))}
@@ -117,9 +129,24 @@ export function GuestCheckoutForm({ freeShippingMin, shipping }: { freeShippingM
           <div><dt>Despacho</dt><dd>{ship > 0 ? formatCLP(ship) : "Gratis"}</dd></div>
           <div className="totals__total"><dt>Total <small>IVA incluido</small></dt><dd>{formatCLP(total)}</dd></div>
         </dl>
-        <Btn type="submit" size="lg" loading={pending} className="w-full">Confirmar pedido</Btn>
-        <p className="muted">Al confirmar reservamos tus anteojos y te llevamos a pagar con Mercado Pago. No cobramos nada hasta ese paso.</p>
+        {ship > 0 ? <FreeShippingHint missing={freeShippingMin - (subtotal - discount)} min={freeShippingMin} /> : null}
+        <Btn type="submit" size="lg" loading={pending} className="w-full">{pending ? "Reservando tu pedido…" : "Confirmar pedido"}</Btn>
+        <ul className="assure">
+          <li><LockIcon />Pago seguro con Flow: Webpay, tarjetas de crédito y débito o transferencia.</li>
+          <li><HoldIcon />Al confirmar reservamos tus anteojos. No cobramos nada hasta que pagues en Flow.</li>
+          <li><TruckIcon />Despacho a todo Chile: Región Metropolitana en 1 a 3 días hábiles; regiones, 2 a 5 días hábiles.</li>
+        </ul>
       </aside>
     </form>
   );
 }
+
+const LockIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+);
+const HoldIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l2.5 2.5" /></svg>
+);
+const TruckIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="18" r="1.6" /><circle cx="17.5" cy="18" r="1.6" /></svg>
+);

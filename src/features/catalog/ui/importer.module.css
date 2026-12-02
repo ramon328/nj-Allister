@@ -1,0 +1,41 @@
+.drop {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 40px 24px;
+  border: 1.5px dashed var(--line);
+  border-radius: 18px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.5);
+  transition: border-color 0.2s, background 0.2s;
+}
+.dropOver { border-color: var(--accent); background: rgba(184, 135, 74, 0.08); }
+.dropTitle { font-weight: 500; color: var(--ink); }
+.muted { color: var(--ink-4); font-size: 0.85em; }
+.block { display: block; }
+.err { color: #a33a2a; }
+.files { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.files li { display: flex; align-items: center; gap: 8px; }
+.x { border: 0; background: none; cursor: pointer; font-size: 1.1rem; line-height: 1; color: var(--ink-3); padding: 2px 6px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bulkItem { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--ink-3); }
+.mapping { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.mapping summary { cursor: pointer; font-size: 0.9rem; }
+.mapGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 12px 0 6px; }
+.mapItem { display: grid; gap: 4px; font-size: 0.8rem; color: var(--ink-3); }
+.mapItem span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table td { vertical-align: top; }
+.table select { min-width: 120px; }
+.bulk select { min-width: 140px; }
+.wide { width: 180px; margin-bottom: 4px; display: block; }
+.mid { width: 140px; }
+.num { width: 88px; text-align: right; }
+.status { min-width: 150px; max-width: 200px; }
+.off { opacity: 0.45; }
+.results { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.progress { display: grid; gap: 6px; }
+.bar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
+@media (prefers-reduced-motion: reduce) { .bar span, .drop { transition: none; } }

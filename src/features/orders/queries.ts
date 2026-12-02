@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { OrderEventRow, OrderItemRow, OrderStatus, OrderView } from "@/lib/supabase/database.types";
 
 export const ORDER_COLS = "id, number, user_id, status, subtotal_clp, discount_clp, shipping_clp, total_clp, promo_code, address, notes, admin_notes, guest_email, guest_name, guest_phone, guest_token, checkout_key, terms_version, payment_method, payment_id, payment_url, payment_amount_clp, payment_state, paid_at, tracking, reminder_sent_at, created_at, updated_at, item_count, units" as const;
-const ITEM_COLS = "id, order_id, product_id, name, sku, variant_label, unit_price_clp, quantity, image_url" as const;
+const ITEM_COLS = "id, order_id, product_id, name, sku, variant_label, unit_price_clp, quantity, image_url, options, instructions" as const;
 const EVENT_COLS = "id, order_id, from_status, to_status, actor_id, note, internal, created_at" as const;
 
 export type OrderDetail = { order: OrderView; items: OrderItemRow[]; events: OrderEventRow[] };

@@ -1,16 +1,15 @@
 "use client";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { ScrollTrigger, initLenis, initScrollEffects } from "./motion";
+import { ScrollTrigger, initScrollEffects } from "./motion";
 
-/** Scroll suave + efectos declarativos (data-reveal, data-split…) para cualquier página del sitio. */
+/** Efectos declarativos (data-reveal, data-split…) para cualquier página del sitio. */
 export function MotionRoot({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   useLayoutEffect(() => {
     const root = ref.current;
     if (!root) return;
-    initLenis();
     let cleanup: (() => void) | null = null;
     let alive = true;
     document.fonts.ready.then(() => {

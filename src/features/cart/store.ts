@@ -1,6 +1,8 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { parseCart, lineKey, type CartItem, type CartState as State } from "./persistence";
+import { track } from "@/lib/analytics/track";
+import { contentId } from "@/lib/analytics/events";
+import { parseCart, lineKey, lineLabel, type CartItem, type CartState as State } from "./persistence";
 export type { CartItem } from "./persistence";
 
 /**
@@ -44,18 +46,20 @@ function subscribe(l: () => void) {
 }
 
 export const cart = {
-  add(item: Omit<CartItem, "quantity">, qty = 1) {
+  add(item: Omit<CartItem, "quantity">, qty = 1, opts: { openDrawer?: boolean } = {}): boolean {
     load();
-    if (!Number.isInteger(qty) || qty < 1) return;
+    if (!Number.isInteger(qty) || qty < 1) return false;
     const k = lineKey(item);
     const existing = state.items.find((i) => lineKey(i) === k);
-    if (!existing && state.items.length >= 20) return;
+    if (!existing && state.items.length >= 20) return false;
     const items = existing
       ? state.items.map((i) => (lineKey(i) === k ? { ...item, quantity: Math.min(MAX_QTY, i.quantity + qty) } : i))
       : [...state.items, { ...item, quantity: Math.min(MAX_QTY, qty) }];
     state = { items };
     emit();
-    drawer.open();
+    if (opts.openDrawer !== false) drawer.open();
+    track("AddToCart", { items: [{ id: contentId(item.sku, item.productId), name: item.name, price: item.price, quantity: qty }], value: item.price * qty, currency: "CLP" });
+    return true;
   },
   setQty(key: string, qty: number) {
     load();
@@ -80,7 +84,7 @@ export function useCart(): State {
 }
 export const cartCount = (s: State) => s.items.reduce((n, i) => n + i.quantity, 0);
 export const cartSubtotal = (s: State) => s.items.reduce((n, i) => n + i.price * i.quantity, 0);
-export { lineKey };
+export { lineKey, lineLabel };
 
 /* Estado del panel lateral del carrito. */
 const drawerListeners = new Set<() => void>();

@@ -1,6 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
-import { Banner, Btn, Field, Input, Select, Textarea } from "@/components/ui";
+import { useActionState, useState, useTransition } from "react";
+import { Badge, Banner, Btn, Field, Input, Select, Textarea } from "@/components/ui";
 import { initialFormState, type FormState } from "@/lib/form-state";
 import { formatCLP } from "@/lib/format";
 import type { CollectionRow, OrderView, PromoCodeRow, ShopSettingsRow } from "@/lib/supabase/database.types";
@@ -11,6 +11,7 @@ import { ORDER_STATUS_LABEL, ORDER_TRANSITIONS } from "@/features/orders/schemas
 export function AdminOrderForm({ order, superadmin }: { order: OrderView; superadmin: boolean }) {
   const [state, action, pending] = useActionState(adminUpdateOrder, initialFormState);
   const [refund, setRefund] = useState<FormState>(initialFormState);
+  const [refunding, startRefund] = useTransition();
   const options = [order.status, ...ORDER_TRANSITIONS[order.status]];
   return (
     <div className="aform aform--side">
@@ -29,8 +30,8 @@ export function AdminOrderForm({ order, superadmin }: { order: OrderView; supera
       {superadmin && order.payment_id && order.payment_method === "mercadopago" && ["paid", "preparing", "cancelled"].includes(order.status) ? (
         <div className="aform__refund">
           <h3 className="h4">Reembolso Mercado Pago</h3>
-          <p className="muted">Pago {order.payment_id} · {formatCLP(order.payment_amount_clp ?? order.total_clp)}</p>
-          <Btn type="button" variant="ghost" onClick={async () => { if (confirm("¿Reembolsar el total en Mercado Pago?")) setRefund(await refundOrderPayment(order.id)); }}>Reembolsar total</Btn>
+          <p className="muted">Pedido pagado con Mercado Pago (antes de Flow). Pago {order.payment_id} · {formatCLP(order.payment_amount_clp ?? order.total_clp)}</p>
+          <Btn type="button" variant="ghost" className="btn--danger" loading={refunding} onClick={() => { if (confirm("¿Reembolsar el total en Mercado Pago? Esta acción no se puede deshacer.")) startRefund(async () => setRefund(await refundOrderPayment(order.id))); }}>Reembolsar total</Btn>
           {refund.message ? <Banner tone={refund.status === "success" ? "success" : "error"}>{refund.message}</Banner> : null}
         </div>
       ) : null}
@@ -41,18 +42,20 @@ export function AdminOrderForm({ order, superadmin }: { order: OrderView; supera
 export function CollectionForm({ c }: { c?: CollectionRow }) {
   const [state, action, pending] = useActionState(saveCollection, initialFormState);
   const fe = state.fieldErrors ?? {};
+  // Varias colecciones se editan en la misma página: ids únicos para que cada label apunte a su input.
+  const id = (field: string) => `col-${c?.id ?? "nueva"}-${field}`;
   return (
     <form action={action} className="aform" noValidate>
       {c ? <input type="hidden" name="id" value={c.id} /> : null}
       <div className="aform__grid">
-        <Field label="Nombre" name="name" error={fe.name}><Input name="name" defaultValue={c?.name ?? ""} required /></Field>
-        <Field label="Slug" name="slug" error={fe.slug}><Input name="slug" defaultValue={c?.slug ?? ""} required /></Field>
-        <Field label="Subtítulo" name="tagline" error={fe.tagline}><Input name="tagline" defaultValue={c?.tagline ?? ""} /></Field>
-        <Field label="Etiqueta (ej. 40% OFF)" name="badge" error={fe.badge}><Input name="badge" defaultValue={c?.badge ?? ""} /></Field>
-        <Field label="Imagen (URL)" name="image_url" error={fe.image_url}><Input name="image_url" defaultValue={c?.image_url ?? ""} /></Field>
-        <Field label="Orden" name="sort" error={fe.sort}><Input name="sort" type="number" defaultValue={c?.sort ?? 0} /></Field>
+        <Field label="Nombre" name={id("name")} error={fe.name}><Input id={id("name")} name="name" defaultValue={c?.name ?? ""} required error={fe.name} /></Field>
+        <Field label="Slug" name={id("slug")} error={fe.slug}><Input id={id("slug")} name="slug" defaultValue={c?.slug ?? ""} required error={fe.slug} /></Field>
+        <Field label="Subtítulo" name={id("tagline")} error={fe.tagline}><Input id={id("tagline")} name="tagline" defaultValue={c?.tagline ?? ""} error={fe.tagline} /></Field>
+        <Field label="Etiqueta (ej. 40% OFF)" name={id("badge")} error={fe.badge}><Input id={id("badge")} name="badge" defaultValue={c?.badge ?? ""} error={fe.badge} /></Field>
+        <Field label="Imagen (URL)" name={id("image_url")} error={fe.image_url}><Input id={id("image_url")} name="image_url" defaultValue={c?.image_url ?? ""} error={fe.image_url} /></Field>
+        <Field label="Orden" name={id("sort")} error={fe.sort}><Input id={id("sort")} name="sort" type="number" defaultValue={c?.sort ?? 0} error={fe.sort} /></Field>
       </div>
-      <Field label="Descripción" name="description" error={fe.description}><Textarea name="description" rows={3} defaultValue={c?.description ?? ""} /></Field>
+      <Field label="Descripción" name={id("description")} error={fe.description}><Textarea id={id("description")} name="description" rows={3} defaultValue={c?.description ?? ""} error={fe.description} /></Field>
       <label className="check"><input type="checkbox" name="active" defaultChecked={c?.active ?? true} /> <span>Visible</span></label>
       {state.message ? <Banner tone={state.status === "success" ? "success" : "error"}>{state.message}</Banner> : null}
       <Btn type="submit" loading={pending}>{c ? "Guardar" : "Crear colección"}</Btn>
@@ -66,11 +69,11 @@ export function SettingsForm({ s }: { s: ShopSettingsRow }) {
   return (
     <form action={action} className="aform" noValidate>
       <div className="aform__grid">
-        <Field label="Costo de despacho (CLP)" name="shipping_clp" error={fe.shipping_clp}><Input name="shipping_clp" type="number" min={0} defaultValue={s.shipping_clp} /></Field>
-        <Field label="Envío gratis desde (CLP)" name="free_shipping_min_clp" error={fe.free_shipping_min_clp}><Input name="free_shipping_min_clp" type="number" min={0} defaultValue={s.free_shipping_min_clp} /></Field>
-        <Field label="WhatsApp (solo números, con 56)" name="whatsapp" error={fe.whatsapp}><Input name="whatsapp" defaultValue={s.whatsapp ?? ""} /></Field>
+        <Field label="Costo de despacho (CLP)" name="shipping_clp" error={fe.shipping_clp}><Input name="shipping_clp" type="number" min={0} inputMode="numeric" defaultValue={s.shipping_clp} error={fe.shipping_clp} /></Field>
+        <Field label="Envío gratis desde (CLP)" name="free_shipping_min_clp" error={fe.free_shipping_min_clp}><Input name="free_shipping_min_clp" type="number" min={0} inputMode="numeric" defaultValue={s.free_shipping_min_clp} error={fe.free_shipping_min_clp} /></Field>
+        <Field label="WhatsApp (solo números, con 56)" name="whatsapp" hint="Es el mismo de Contenido del sitio → Marca y contacto (se sincronizan)." error={fe.whatsapp}><Input name="whatsapp" inputMode="numeric" defaultValue={s.whatsapp ?? ""} error={fe.whatsapp} /></Field>
       </div>
-      <Field label="Barra de anuncios (una frase por línea)" name="announcement" error={fe.announcement}><Textarea name="announcement" rows={4} defaultValue={s.announcement.join("\n")} /></Field>
+      <Field label="Barra de anuncios (una frase por línea)" name="announcement" error={fe.announcement}><Textarea name="announcement" rows={4} defaultValue={s.announcement.join("\n")} error={fe.announcement} /></Field>
       {state.message ? <Banner tone={state.status === "success" ? "success" : "error"}>{state.message}</Banner> : null}
       <Btn type="submit" loading={pending}>Guardar</Btn>
     </form>
@@ -82,26 +85,31 @@ export function PromoForm({ codes }: { codes: PromoCodeRow[] }) {
   const fe = state.fieldErrors ?? {};
   return (
     <div className="stack">
-      <table className="atable">
-        <thead><tr><th>Código</th><th>Descuento</th><th>Mínimo</th><th>Usos</th><th>Vence</th><th>Activo</th><th /></tr></thead>
+      <div className="atable-wrap"><table className="atable">
+        <thead><tr><th>Código</th><th className="num">Descuento</th><th className="num">Mínimo</th><th className="num">Usos</th><th>Vence</th><th>Estado</th><th><span className="sr-only">Acciones</span></th></tr></thead>
         <tbody>
           {codes.map((c) => (
             <tr key={c.code}>
-              <td><strong>{c.code}</strong></td><td>{c.discount_pct}%</td><td>{c.min_subtotal_clp ? formatCLP(c.min_subtotal_clp) : "—"}</td>
-              <td>{c.uses}{c.max_uses ? ` / ${c.max_uses}` : ""}</td><td>{c.expires_at ? new Date(c.expires_at).toLocaleDateString("es-CL") : "—"}</td><td>{c.active ? "Sí" : "No"}</td>
-              <td><button type="button" className="link-underline danger" onClick={() => { if (confirm(`¿Borrar ${c.code}?`)) deletePromo(c.code); }}>Borrar</button></td>
+              <td><strong>{c.code}</strong></td>
+              <td className="num">{c.discount_pct}%</td>
+              <td className="num">{c.min_subtotal_clp ? formatCLP(c.min_subtotal_clp) : "—"}</td>
+              <td className="num">{c.uses}{c.max_uses ? ` / ${c.max_uses}` : ""}</td>
+              <td className="nowrap">{c.expires_at ? new Date(c.expires_at).toLocaleDateString("es-CL") : "—"}</td>
+              <td>{c.active ? <Badge tone="ok">Activo</Badge> : <Badge>Inactivo</Badge>}</td>
+              <td className="num"><PromoDelete code={c.code} /></td>
             </tr>
           ))}
+          {codes.length === 0 ? <tr><td colSpan={7} className="atable__empty">Aún no hay códigos. Crea el primero abajo.</td></tr> : null}
         </tbody>
-      </table>
+      </table></div>
       <form action={action} className="aform" noValidate>
-        <h3 className="h4">Nuevo código (o editar uno existente por su nombre)</h3>
+        <div><h2 className="h4">Nuevo código</h2><p className="muted">Para editar uno existente, escribe el mismo código.</p></div>
         <div className="aform__grid">
-          <Field label="Código" name="code" error={fe.code}><Input name="code" placeholder="VERANO20" required /></Field>
-          <Field label="% descuento" name="discount_pct" error={fe.discount_pct}><Input name="discount_pct" type="number" min={1} max={90} defaultValue={10} /></Field>
-          <Field label="Compra mínima (CLP)" name="min_subtotal_clp" error={fe.min_subtotal_clp}><Input name="min_subtotal_clp" type="number" min={0} defaultValue={0} /></Field>
-          <Field label="Usos máximos" name="max_uses" hint="Vacío = ilimitado" error={fe.max_uses}><Input name="max_uses" type="number" min={1} /></Field>
-          <Field label="Vence" name="expires_at" error={fe.expires_at}><Input name="expires_at" type="date" /></Field>
+          <Field label="Código" name="code" error={fe.code}><Input name="code" placeholder="VERANO20" required error={fe.code} /></Field>
+          <Field label="% descuento" name="discount_pct" error={fe.discount_pct}><Input name="discount_pct" type="number" min={1} max={90} defaultValue={10} error={fe.discount_pct} /></Field>
+          <Field label="Compra mínima (CLP)" name="min_subtotal_clp" error={fe.min_subtotal_clp}><Input name="min_subtotal_clp" type="number" min={0} defaultValue={0} error={fe.min_subtotal_clp} /></Field>
+          <Field label="Usos máximos" name="max_uses" hint="Vacío = ilimitado" error={fe.max_uses}><Input name="max_uses" type="number" min={1} error={fe.max_uses} /></Field>
+          <Field label="Vence" name="expires_at" error={fe.expires_at}><Input name="expires_at" type="date" error={fe.expires_at} /></Field>
         </div>
         <label className="check"><input type="checkbox" name="active" defaultChecked /> <span>Activo</span></label>
         {state.message ? <Banner tone={state.status === "success" ? "success" : "error"}>{state.message}</Banner> : null}
@@ -111,13 +119,29 @@ export function PromoForm({ codes }: { codes: PromoCodeRow[] }) {
   );
 }
 
+function PromoDelete({ code }: { code: string }) {
+  const [pending, start] = useTransition();
+  return (
+    <button type="button" className="link-underline danger" disabled={pending} aria-busy={pending} onClick={() => { if (confirm(`¿Borrar el código ${code}? Esta acción no se puede deshacer.`)) start(() => deletePromo(code)); }}>
+      {pending ? "Borrando…" : "Borrar"}
+    </button>
+  );
+}
+
 export function StockInline({ id, stock }: { id: string; stock: number }) {
   const [v, setV] = useState(stock);
-  const [saving, setSaving] = useState(false);
+  const [saving, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const dirty = v !== stock;
   return (
     <span className="stockinline">
-      <input type="number" min={0} value={v} onChange={(e) => setV(Number(e.target.value))} className="input input--sm" aria-label="Stock" />
-      {v !== stock ? <button type="button" className="chip chip--sm is-on" disabled={saving} onClick={async () => { setSaving(true); await setProductStock(id, v); setSaving(false); }}>{saving ? "…" : "OK"}</button> : null}
+      <input type="number" min={0} inputMode="numeric" value={v} onChange={(e) => { setV(Number(e.target.value)); setError(null); }} className={`input input--sm${error ? " is-invalid" : ""}`} aria-label="Stock" aria-invalid={Boolean(error)} title={error ?? undefined} />
+      {dirty ? (
+        <button type="button" className="chip chip--sm is-on" disabled={saving} aria-busy={saving} onClick={() => start(async () => { const r = await setProductStock(id, v); setError(r.status === "error" ? r.message ?? "No se pudo guardar." : null); })}>
+          {saving ? "Guardando…" : "Guardar"}
+        </button>
+      ) : null}
+      {error ? <small className="stockinline__err" role="alert">{error}</small> : null}
     </span>
   );
 }

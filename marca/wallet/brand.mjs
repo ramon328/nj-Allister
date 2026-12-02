@@ -1,0 +1,25 @@
+// Datos compartidos de la tarjeta digital (vCard + Apple Wallet).
+export const brand = {
+  // Persona de la tarjeta. La vCard va a nombre de ella, con Allister como empresa.
+  person: { first: "Pilar", last: "Reyes", full: "Pilar Reyes" },
+  name: "Allister Eyewear",
+  org: "Allister Eyewear",
+  tagline: "El nivel que podemos lograr.",
+  eyebrow: "Anteojos de autor",
+  lines: "Polarizada · Magnética",
+  phoneE164: "+56950006843",
+  phonePretty: "+56 9 5000 6843",
+  whatsapp: "https://wa.me/56950006843",
+  email: "pilar.reyesr@allister-eyewear.com",
+  web: "https://allister-eyewear.com",
+  webPretty: "allister-eyewear.com",
+  card: "https://allister-marca.vercel.app",
+  cardPretty: "allister-marca.vercel.app",
+  presentation: "https://allister-marca.vercel.app",
+  instagram: "https://www.instagram.com/allistereyewear/",
+  tiktok: "https://tiktok.com/@allistereyewear",
+  facebook: "https://www.facebook.com/allistereyewear",
+  address: { street: "Av. Sergio Viera de Mello 4524", city: "Macul", region: "Santiago", country: "Chile" },
+  note: "Anteojos de sol polarizados UV400, filtro azul y lectura magnéticos. Garantía 3 años. Envío a todo Chile.",
+  colors: { ink: "rgb(21, 19, 17)", cream: "rgb(244, 239, 231)", gold: "rgb(217, 168, 106)" },
+};

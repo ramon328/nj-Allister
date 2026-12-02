@@ -8,8 +8,8 @@ import { clientIp, safeNext } from "@/lib/auth/tokens";
 import { flatten, type FormState } from "@/lib/form-state";
 
 const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email("Correo inválido"),
-  password: z.string().min(8, "Mínimo 8 caracteres").max(128),
+  email: z.string().trim().toLowerCase().min(1, "Escribe tu correo.").email("Escribe un correo válido, por ejemplo tu@correo.cl."),
+  password: z.string().min(1, "Escribe tu contraseña.").min(8, "La contraseña debe tener al menos 8 caracteres.").max(128),
   next: z.string().optional(),
   website: z.string().max(0).optional(), // honeypot
 });
