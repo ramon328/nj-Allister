@@ -1,5 +1,5 @@
 "use client";
-import { useId, useRef, useState, useTransition, type MouseEvent } from "react";
+import { createContext, useContext, useId, useRef, useState, useTransition, type MouseEvent } from "react";
 import { cn } from "@/lib/format";
 import { listSiteImages, uploadSiteImage } from "../actions";
 import type { FieldDesc, Option } from "./descriptors";
@@ -9,6 +9,9 @@ import { HrefPicker } from "./link-picker";
    Errores por ruta ("ctas.0.href") como los devuelve issuesByPath() del servidor. */
 
 export type Errors = Record<string, string>;
+
+/** Avisa qué bloque de una lista se abrió (ruta de la lista + posición), para mostrarlo en la vista previa. */
+export const BlockOpenContext = createContext<((path: string, index: number) => void) | null>(null);
 type Obj = Record<string, unknown>;
 
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -198,39 +201,91 @@ function FieldEditor({ field: f, value, onChange, errors, path, collections, idP
           <ObjectEditor fields={f.fields} value={isObj(value) ? value : {}} onChange={onChange} errors={errors} path={path} collections={collections} idPrefix={idPrefix} />
         </fieldset>
       );
-    case "list": {
-      const items = Array.isArray(value) ? value : [];
-      const move = (i: number, d: -1 | 1) => {
-        const j = i + d;
-        if (j < 0 || j >= items.length) return;
-        const next = [...items];
-        [next[i], next[j]] = [next[j], next[i]];
-        onChange(next);
-      };
-      return (
-        <fieldset className={cn("cms-fs cms-list", err && "has-error")}>
-          <legend>{f.label} <small>({items.length}/{f.max})</small></legend>
-          {err ? <p className="field-msg field-msg--error" role="alert">{err}</p> : null}
-          <ol className="cms-list__items">
-            {items.map((item, i) => (
-              <li key={i} className={cn("cms-list__item", errorAt(errors, join(path, String(i))) && "has-error")}>
-                <div className="cms-list__bar">
-                  <strong>{f.item} {i + 1}</strong>
-                  <span className="cms-list__tools">
-                    <button type="button" className="cms-icon" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Subir ${f.item.toLowerCase()} ${i + 1}`}>↑</button>
-                    <button type="button" className="cms-icon" onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label={`Bajar ${f.item.toLowerCase()} ${i + 1}`}>↓</button>
-                    <button type="button" className="cms-icon cms-icon--danger" onClick={() => onChange(items.filter((_, k) => k !== i))} aria-label={`Quitar ${f.item.toLowerCase()} ${i + 1}`}>✕</button>
-                  </span>
-                </div>
-                <ObjectEditor fields={f.fields} value={item} onChange={(v) => onChange(items.map((x, k) => (k === i ? v : x)))} errors={errors} path={join(path, String(i))} collections={collections} idPrefix={idPrefix} />
-              </li>
-            ))}
-          </ol>
-          {items.length < f.max ? <button type="button" className="chip chip--sm" onClick={() => onChange([...items, f.blank()])}>+ Agregar {f.item.toLowerCase()}</button> : null}
-        </fieldset>
-      );
-    }
+    case "list":
+      return <ListField field={f} value={value} onChange={onChange} errors={errors} path={path} collections={collections} idPrefix={idPrefix} err={err} />;
   }
+}
+
+/** Resumen de un bloque para su fila: el primer texto con contenido (título, texto, etiqueta…). */
+function blockSummary(item: unknown): string {
+  if (typeof item === "string") return item;
+  if (!isObj(item)) return "";
+  for (const k of ["title", "title1", "heading", "label", "text", "eyebrow", "name", "body"]) {
+    const v = str(item[k]).trim();
+    if (v) return v;
+  }
+  for (const v of Object.values(item)) if (typeof v === "string" && v.trim() && !v.startsWith("/") && !v.startsWith("http")) return v.trim();
+  return "";
+}
+
+/** Lista de bloques como en Shopify: cada uno es una fila que se abre de a uno (diapositivas, botones, beneficios…). */
+function ListField({ field: f, value, onChange, errors, path, collections, idPrefix, err }: {
+  field: Extract<FieldDesc, { kind: "list" }>;
+  value: unknown;
+  onChange: (v: unknown) => void;
+  errors: Errors;
+  path: string;
+  collections: Option[];
+  idPrefix: string;
+  err?: string;
+}) {
+  const items = Array.isArray(value) ? value : [];
+  const onBlockOpen = useContext(BlockOpenContext);
+  const openAt = (i: number | null) => {
+    setOpen(i);
+    if (i !== null) onBlockOpen?.(path, i);
+  };
+  // Con un solo bloque se muestra abierto; si hay varios, todos cerrados hasta que se elige uno.
+  const [open, setOpen] = useState<number | null>(items.length === 1 ? 0 : null);
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= items.length) return;
+    const next = [...items];
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
+    if (open === i) setOpen(j);
+    else if (open === j) setOpen(i);
+  };
+  const remove = (i: number) => {
+    onChange(items.filter((_, k) => k !== i));
+    setOpen((o) => (o === null || o === i ? null : o > i ? o - 1 : o));
+  };
+  const noun = f.item.toLowerCase();
+  return (
+    <fieldset className={cn("cms-fs cms-list", err && "has-error")}>
+      <legend>{f.label} <small>({items.length}/{f.max})</small></legend>
+      {err ? <p className="field-msg field-msg--error" role="alert">{err}</p> : null}
+      <ol className="cms-list__items">
+        {items.map((item, i) => {
+          const isOpen = open === i || Boolean(errorAt(errors, join(path, String(i))));
+          const summary = blockSummary(item);
+          const bodyId = `${idPrefix}-${path.replace(/\./g, "-")}-${i}`;
+          return (
+            <li key={i} className={cn("cms-list__item", isOpen && "is-open", errorAt(errors, join(path, String(i))) && "has-error")}>
+              <div className="cms-list__bar">
+                <button type="button" className="cms-list__head" aria-expanded={isOpen} aria-controls={bodyId} onClick={() => openAt(isOpen ? null : i)}>
+                  <svg className="cms-list__chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  <strong>{f.item} {i + 1}</strong>
+                  {summary ? <span className="cms-list__sum">{summary}</span> : null}
+                </button>
+                <span className="cms-list__tools">
+                  <button type="button" className="cms-icon" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Subir ${noun} ${i + 1}`}>↑</button>
+                  <button type="button" className="cms-icon" onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label={`Bajar ${noun} ${i + 1}`}>↓</button>
+                  <button type="button" className="cms-icon cms-icon--danger" onClick={() => remove(i)} aria-label={`Quitar ${noun} ${i + 1}`}>✕</button>
+                </span>
+              </div>
+              {isOpen ? (
+                <div id={bodyId} className="cms-list__body">
+                  <ObjectEditor fields={f.fields} value={item} onChange={(v) => onChange(items.map((x, k) => (k === i ? v : x)))} errors={errors} path={join(path, String(i))} collections={collections} idPrefix={idPrefix} />
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+      {items.length < f.max ? <button type="button" className="chip chip--sm" onClick={() => { onChange([...items, f.blank()]); openAt(items.length); }}>+ Agregar {noun}</button> : null}
+    </fieldset>
+  );
 }
 
 /* -------------------------------- imagen -------------------------------- */

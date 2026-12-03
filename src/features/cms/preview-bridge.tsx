@@ -54,13 +54,23 @@ function makeBox(className: string): { el: HTMLDivElement; tag: HTMLSpanElement 
   return { el, tag };
 }
 
+/** Alto que tapa el menú fijo de la tienda (barra de anuncios + encabezado pegados arriba). */
+function stickyCover(): number {
+  const head = document.querySelector("header.top");
+  if (!head) return 0;
+  const pos = getComputedStyle(head).position;
+  return pos === "sticky" || pos === "fixed" ? Math.max(head.getBoundingClientRect().bottom, 0) : 0;
+}
+
 function place(box: { el: HTMLDivElement; tag: HTMLSpanElement }, node: Element | null, label: string) {
   const r = node ? rectOf(node) : null;
   if (!r) {
     box.el.style.opacity = "0";
     return;
   }
-  const top = Math.max(r.top, 0);
+  // Las secciones no se dibujan bajo el menú fijo: así la etiqueta y los botones siempre se ven.
+  const covered = node && !node.closest("header.top, .announce") ? stickyCover() : 0;
+  const top = Math.max(r.top, covered);
   const bottom = Math.min(r.bottom, window.innerHeight);
   box.el.style.opacity = bottom > top ? "1" : "0";
   box.el.style.transform = `translate(${r.left}px, ${top}px)`;
@@ -234,8 +244,9 @@ export function PreviewBridge() {
       hovered = null;
       update();
     };
+    let driving = false; // clic programado por el editor (ir a una diapositiva): no es una selección
     const onClick = (e: MouseEvent) => {
-      if (bar.contains(e.target as Node)) return;
+      if (driving || bar.contains(e.target as Node)) return;
       const hit = locate(e.target as Element);
       if (!hit) return;
       e.preventDefault();
@@ -248,7 +259,15 @@ export function PreviewBridge() {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== origin || e.source !== window.parent || !isEditorMessage(e.data)) return;
       if (e.data.type === "refresh") refresh.current(e.data);
-      else if (e.data.type === "patch") {
+      else if (e.data.type === "block") {
+        const root = nodeFor({ kind: "section", id: e.data.id });
+        const dot = root?.querySelectorAll<HTMLButtonElement>(".hero__dot")[e.data.index];
+        const pause = root?.querySelector<HTMLButtonElement>('.hero__ctl[aria-label="Pausar el carrusel"]');
+        driving = true;
+        pause?.click(); // que no avance sola mientras se edita
+        dot?.click();
+        driving = false;
+      } else if (e.data.type === "patch") {
         log.current.push({ seq: e.data.seq, ops: e.data.ops });
         e.data.ops.forEach(applyOp);
         update();
@@ -261,7 +280,8 @@ export function PreviewBridge() {
           const label = t.kind === "group" ? GROUP_LABEL[t.group] : (node as HTMLElement | null)?.dataset.cmsLabel ?? "Sección";
           selected = { target: t, label };
           const r = node ? rectOf(node) : null;
-          if (r && (r.top < 0 || r.top > window.innerHeight * 0.6)) window.scrollBy({ top: r.top - 80, behavior: "smooth" });
+          const cover = t.kind === "section" ? stickyCover() : 0;
+          if (r && (r.top < cover || r.top > window.innerHeight * 0.6)) window.scrollBy({ top: r.top - cover - 12, behavior: "smooth" });
         }
         update();
       }

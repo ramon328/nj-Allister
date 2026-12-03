@@ -26,7 +26,7 @@ import type { AdminFaq, AdminMenu, AdminRevision, AdminSection, EditorGlobals, E
 import { CMS_PAGES, MENU_KEYS, SECTION_DESCRIPTION, SECTION_LABEL, SETTINGS_GROUPS, type CmsPageKey, type CmsResult, type MenuData, type MenuKey, type PublishConflict, type SectionType, type SiteSettings } from "../schemas";
 import { EDITOR_SOURCE, isPreviewMessage, type EditorMessage, type PreviewOp, type PreviewTarget, type SectionAction } from "../preview-protocol";
 import { SECTION_FORMS, type Option } from "../ui/descriptors";
-import { ObjectEditor, type Errors } from "../ui/fields";
+import { BlockOpenContext, ObjectEditor, type Errors } from "../ui/fields";
 import { LinkTargetsContext, type LinkTarget } from "../ui/link-picker";
 import { HistoryPanel } from "../ui/panels";
 import { TOKEN_HELP } from "../tokens";
@@ -741,6 +741,8 @@ export function ThemeEditor(props: ThemeEditorProps) {
                     onDuplicate={() => duplicate(sel.id)}
                     onDelete={() => remove(sel.id)}
                     onWindowSaved={(win) => { setMeta((m) => new Map(m).set(sel.id, { ...(m.get(sel.id) as Meta), ...win })); refreshPreview(); }}
+                    // Abrir una diapositiva la muestra en la vista previa (la 1ª del carrusel es la foto principal).
+                    onBlockOpen={(path, i) => { if (sel.type === "hero" && path === "slides") send({ source: EDITOR_SOURCE, type: "block", id: sel.id, index: i + 1 }); }}
                   />
                 ) : <p className="muted">Esta sección ya no existe.</p>
               ) : selection.kind === "menu" ? (
@@ -950,7 +952,7 @@ const toLocal = (iso: string | null) => {
 };
 const fromLocal = (v: string) => (v ? new Date(v).toISOString() : "");
 
-function SectionSettings({ s, meta, errors, collections, onChange, onToggle, onDuplicate, onDelete, onWindowSaved }: {
+function SectionSettings({ s, meta, errors, collections, onChange, onToggle, onDuplicate, onDelete, onWindowSaved, onBlockOpen }: {
   s: DocSection;
   meta: Meta | undefined;
   errors: Errors;
@@ -960,6 +962,7 @@ function SectionSettings({ s, meta, errors, collections, onChange, onToggle, onD
   onDuplicate: () => void;
   onDelete: () => void;
   onWindowSaved: (win: { starts_at: string | null; ends_at: string | null }) => void;
+  onBlockOpen?: (path: string, index: number) => void;
 }) {
   const [win, setWin] = useState({ starts_at: toLocal(meta?.starts_at ?? null), ends_at: toLocal(meta?.ends_at ?? null) });
   const [winMsg, setWinMsg] = useState<CmsResult | null>(null);
@@ -975,7 +978,9 @@ function SectionSettings({ s, meta, errors, collections, onChange, onToggle, onD
         onSubmit={(e) => e.preventDefault()}
         onFocus={(e) => { lastPath.current = (e.target as HTMLElement).id || ""; }}
       >
-        <ObjectEditor fields={SECTION_FORMS[s.type]} value={s.data} onChange={(v) => onChange(v, lastPath.current)} errors={errors} path="" collections={collections} idPrefix={`t-${s.id.slice(0, 6)}`} />
+        <BlockOpenContext.Provider value={onBlockOpen ?? null}>
+          <ObjectEditor fields={SECTION_FORMS[s.type]} value={s.data} onChange={(v) => onChange(v, lastPath.current)} errors={errors} path="" collections={collections} idPrefix={`t-${s.id.slice(0, 6)}`} />
+        </BlockOpenContext.Provider>
       </form>
       <details className="cms-tokens">
         <summary>Variables que se actualizan solas</summary>

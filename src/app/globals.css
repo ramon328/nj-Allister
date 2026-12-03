@@ -1952,11 +1952,19 @@ a.contact__card:hover { background: rgba(21, 19, 17, 0.08); }
 .admin .cms-fs { border: 0; padding: 0; margin: 0 0 1rem; min-width: 0; }
 .admin .cms-fs > legend { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 0.6rem; }
 .admin .cms-fs > legend small { color: var(--ink-4); font-weight: 500; letter-spacing: 0; }
-.admin .cms-list__items { display: grid; gap: 0.75rem; margin-bottom: 0.75rem; }
-.admin .cms-list__item { padding: 0.9rem 1rem 0.2rem; border-radius: var(--r-md); background: var(--cream); }
+.admin .cms-list__items { display: grid; gap: 0.35rem; margin-bottom: 0.75rem; }
+.admin .cms-list__item { padding: 0.15rem 0.35rem; border-radius: 0.6rem; background: #fff; box-shadow: inset 0 0 0 1px #e3e3e3; }
+.admin .cms-list__item.is-open { padding-bottom: 0.5rem; background: #fafafa; }
+.admin .cms-list__body { padding: 0.5rem 0.4rem 0; }
+.admin .cms-list__head { display: flex; align-items: center; gap: 0.4rem; flex: 1; min-width: 0; min-height: 2.25rem; padding: 0 0.25rem; border-radius: 0.45rem; text-align: left; font: inherit; color: inherit; }
+.admin .cms-list__head:hover { background: #f1f1f1; }
+.admin .cms-list__head strong { flex: none; font-weight: 550; }
+.admin .cms-list__sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
+.admin .cms-list__chev { width: 14px; height: 14px; flex: none; color: var(--ink-3); transition: transform 160ms ease; }
+.admin .cms-list__item.is-open .cms-list__chev { transform: rotate(90deg); }
 .admin .cms-list__item.has-error { box-shadow: inset 0 0 0 1px #c9573f; }
 .admin .cms-list__item .input { background: #fff; }
-.admin .cms-list__bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem; font-size: 0.85rem; }
+.admin .cms-list__bar { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; font-size: 0.8125rem; }
 .admin .cms-list__tools { display: inline-flex; gap: 0.25rem; }
 .admin .cms-img__row { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
 .admin .cms-img__thumb { position: relative; display: grid; place-items: center; width: 168px; aspect-ratio: 4 / 3; border-radius: 0.75rem; overflow: hidden; background: var(--cream-2); border: 0; padding: 0; color: var(--ink-3); font-size: 0.8rem; }
@@ -2417,7 +2425,7 @@ a.contact__card:hover { background: rgba(21, 19, 17, 0.08); }
 .cms-hl > span { position: absolute; top: 0; left: 0; padding: 0.2rem 0.5rem; border-radius: 0 0 6px 0; background: #005bd3; color: #fff; font: 500 0.75rem/1.3 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; letter-spacing: 0; opacity: 0; }
 .cms-hl--on { border: 2px solid #005bd3; }
 .cms-hl--on > span { opacity: 1; }
-.cms-hl__bar { position: absolute; left: 50%; bottom: 0.75rem; translate: -50% 0; display: flex; gap: 0.15rem; padding: 0.25rem; border-radius: 0.75rem; background: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.06); pointer-events: auto; }
+.cms-hl__bar { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; gap: 0.15rem; padding: 0.25rem; border-radius: 0.75rem; background: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.06); pointer-events: auto; }
 .cms-hl__bar[hidden] { display: none; }
 .cms-hl__bar button { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0.5rem; color: #303030; cursor: pointer; }
 .cms-hl__bar button:hover { background: #f1f1f1; }
@@ -2563,3 +2571,11 @@ a.contact__card:hover { background: rgba(21, 19, 17, 0.08); }
 .teditor .cms-img__side .chip, .teditor .tsettings .chip { min-height: 1.75rem; padding: 0.25rem 0.65rem; border: 0; border-radius: 0.5rem; background: #fff; color: #303030; font-weight: 550; box-shadow: 0 1px 0 #e3e3e3, inset 0 0 0 1px #e3e3e3, inset 0 -1px 0 #d4d4d4; }
 .teditor .cms-img__side .chip:hover, .teditor .tsettings .chip:hover { background: #f7f7f7; }
 .teditor .tsettings { grid-template-columns: minmax(0, 1fr); }
+
+/* En "Personalizar tienda" la burbuja del asistente tapaba la vista previa: ahí no se muestra (como Shopify, el editor usa toda la pantalla). */
+body:has(.teditor) .asist-bubble { display: none; }
+.admin .cms-list__tools { flex: none; gap: 0; }
+.admin .cms-list__tools .cms-icon { width: 1.75rem; height: 1.75rem; border: 0; border-radius: 0.4rem; background: transparent; font-size: 0.8rem; }
+.admin .cms-list__tools .cms-icon:hover:not(:disabled) { background: #ebebeb; }
+/* Los <fieldset> no se achican por defecto (min-width: min-content): sin esto, los bloques abiertos se salían del panel. */
+.admin .cms-fs, .admin .cms-list__items, .admin .cms-list__item, .admin .cms-list__body { min-width: 0; min-inline-size: 0; }

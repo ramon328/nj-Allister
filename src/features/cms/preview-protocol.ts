@@ -24,7 +24,9 @@ export type PreviewOp =
 export type EditorMessage =
   | { source: typeof EDITOR_SOURCE; type: "refresh"; seq: number; order: string[] }
   | { source: typeof EDITOR_SOURCE; type: "patch"; seq: number; ops: PreviewOp[] }
-  | { source: typeof EDITOR_SOURCE; type: "select"; target: PreviewTarget | null };
+  | { source: typeof EDITOR_SOURCE; type: "select"; target: PreviewTarget | null }
+  /** Muestra un bloque de la sección (p. ej. la diapositiva que se está editando del carrusel). */
+  | { source: typeof EDITOR_SOURCE; type: "block"; id: string; index: number };
 
 /** Botones de la barrita flotante sobre la sección elegida en la vista previa (como en Shopify). */
 export type SectionAction = "duplicate" | "toggle" | "delete";
@@ -38,7 +40,7 @@ export type PreviewMessage =
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 export function isEditorMessage(v: unknown): v is EditorMessage {
-  return isObj(v) && v.source === EDITOR_SOURCE && (v.type === "refresh" || v.type === "patch" || v.type === "select");
+  return isObj(v) && v.source === EDITOR_SOURCE && (v.type === "refresh" || v.type === "patch" || v.type === "select" || (v.type === "block" && typeof v.id === "string" && typeof v.index === "number"));
 }
 export function isPreviewMessage(v: unknown): v is PreviewMessage {
   if (!isObj(v) || v.source !== PREVIEW_SOURCE) return false;
