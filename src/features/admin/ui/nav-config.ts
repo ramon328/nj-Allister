@@ -44,7 +44,7 @@ export const NAV_CHANNELS: NavItem[] = [
     label: "Tienda online", href: "/admin/contenido/editor", icon: "store", match: ["/admin/contenido/editor"],
     children: [
       { label: "Personalizar", href: "/admin/contenido/editor", match: [] },
-      { label: "Preferencias", href: "/admin/contenido?tab=marca", match: [] },
+      { label: "Preferencias", href: "/admin/configuracion/tienda", match: [] },
     ],
   },
   { label: "Facebook & Instagram", href: "/admin/canales/meta", icon: "meta", match: ["/admin/canales/meta"] },
@@ -58,7 +58,7 @@ export const NAV_SETTINGS: NavItem[] = [
   { label: "General", href: "/admin/configuracion", icon: "settings", match: ["/admin/configuracion"] },
   { label: "Pagos", href: "/admin/pagos", icon: "card", match: ["/admin/pagos", "/admin/mercadopago"] },
   { label: "Notificaciones", href: "/admin/correo", icon: "mail", match: ["/admin/correo"] },
-  { label: "Detalles de la tienda", href: "/admin/contenido?tab=marca", icon: "store", match: [] },
+  { label: "Detalles de la tienda", href: "/admin/configuracion/tienda", icon: "store", match: ["/admin/configuracion/tienda"] },
 ];
 
 /** ¿La ruta es una pantalla de Configuración? */

@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState, useTransition } from "react";
+import { useHashOpen } from "@/features/admin/ui/use-hash";
 import { Badge, Banner, Btn, Field, Input, Select } from "@/components/ui";
 import { initialFormState } from "@/lib/form-state";
 import { formatCLP } from "@/lib/format";
@@ -30,7 +31,13 @@ export function AdminPromotions({ promotions, collections }: { promotions: Promo
   const colName = (id: string) => collections.find((c) => c.id === id)?.name ?? "—";
   const scope = (p: PromotionRow) =>
     p.applies_to === "all" ? "Toda la tienda" : p.applies_to === "collections" ? p.collection_ids.map(colName).join(", ") : p.kinds.map((k) => KIND_LABEL[k]).join(", ");
-  const edit = (p: PromotionRow | null) => { setEditing(p); setFormKey((k) => k + 1); };
+  const [creating, setCreating] = useHashOpen("nueva-promocion");
+  const edit = (p: PromotionRow | null) => {
+    setEditing(p);
+    setFormKey((k) => k + 1);
+    if (!p) setCreating(false);
+    else requestAnimationFrame(() => document.getElementById("promo-auto-form")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
 
   return (
     <section className="stack" aria-labelledby="promos-auto">
@@ -58,10 +65,17 @@ export function AdminPromotions({ promotions, collections }: { promotions: Promo
               </tr>
             );
           })}
-          {promotions.length === 0 ? <tr><td colSpan={7} className="atable__empty">No hay promociones automáticas. Crea la primera abajo.</td></tr> : null}
+          {promotions.length === 0 ? <tr><td colSpan={7} className="atable__empty">No hay promociones automáticas. Usa «Crear promoción».</td></tr> : null}
         </tbody>
       </table></div>
-      <PromotionForm key={formKey} initial={editing} collections={collections} onCancel={editing ? () => edit(null) : undefined} />
+      <span id="nueva-promocion" />
+      {editing || creating ? (
+        <div id="promo-auto-form">
+          <PromotionForm key={formKey} initial={editing} collections={collections} onCancel={() => edit(null)} />
+        </div>
+      ) : (
+        <div><button type="button" className="btn btn--ghost" onClick={() => setCreating(true)}>+ Crear promoción automática</button></div>
+      )}
     </section>
   );
 }
@@ -140,7 +154,7 @@ function PromotionForm({ initial, collections, onCancel }: { initial: PromotionR
       {state.message ? <Banner tone={state.status === "success" ? "success" : "error"}>{state.message}</Banner> : null}
       <div className="promo-actions">
         <Btn type="submit" loading={pending}>{initial ? "Guardar cambios" : "Crear promoción"}</Btn>
-        {onCancel ? <button type="button" className="link-underline" onClick={onCancel}>Cancelar edición</button> : null}
+        {onCancel ? <button type="button" className="link-underline" onClick={onCancel}>{initial ? "Cancelar edición" : "Cancelar"}</button> : null}
       </div>
     </form>
   );

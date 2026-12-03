@@ -16,6 +16,7 @@ const ROUTES: Array<[string, string, RegExp]> = [
   ["Descuentos", "/admin/descuentos", /^Descuentos$/],
   ["Notificaciones", "/admin/correo", /^Notificaciones$/],
   ["General", "/admin/configuracion", /^Configuración$/],
+  ["Detalles de la tienda", "/admin/configuracion/tienda", /^Detalles de la tienda$/],
 ];
 
 test.describe("Panel de administración", () => {

@@ -20,7 +20,8 @@ export default async function PromosPage() {
       <PageHeader
         title="Descuentos"
         subtitle="Promociones automáticas (2x1, % por colección) y códigos que el cliente escribe en el carro."
-        primary={<a href="#nuevo-codigo" className={btn.primary}><Icon name="plus" />Crear código</a>}
+        secondary={<a href="#nuevo-codigo" className={btn.secondary}>Crear código</a>}
+        primary={<a href="#nueva-promocion" className={btn.primary}><Icon name="plus" />Crear promoción</a>}
       />
       <AdminPromotions promotions={promotions} collections={collections.map((c) => ({ id: c.id, name: c.name }))} />
       <h2 className="h3">Códigos de descuento</h2>

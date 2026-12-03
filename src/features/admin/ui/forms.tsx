@@ -3,6 +3,7 @@ import { useActionState, useState, useTransition } from "react";
 import { Badge, Banner, Btn, Field, Input, Select, Textarea } from "@/components/ui";
 import { initialFormState, type FormState } from "@/lib/form-state";
 import { SaveBar, useSaveForm } from "./save-bar";
+import { useHashOpen } from "./use-hash";
 import { formatCLP } from "@/lib/format";
 import type { CollectionRow, OrderView, PromoCodeRow, ShopSettingsRow } from "@/lib/supabase/database.types";
 import { deletePromo, saveCollection, savePromo, saveSettings, setProductStock } from "@/features/catalog/actions";
@@ -91,6 +92,7 @@ export function SettingsForm({ s }: { s: ShopSettingsRow }) {
 export function PromoForm({ codes }: { codes: PromoCodeRow[] }) {
   const { formRef, state, action, pending, dirty, onChange, discard } = useSaveForm(savePromo, initialFormState);
   const fe = state.fieldErrors ?? {};
+  const [formOpen, setFormOpen] = useHashOpen("nuevo-codigo");
   return (
     <div className="stack">
       <div className="atable-wrap"><table className="atable">
@@ -107,11 +109,13 @@ export function PromoForm({ codes }: { codes: PromoCodeRow[] }) {
               <td className="num"><PromoDelete code={c.code} /></td>
             </tr>
           ))}
-          {codes.length === 0 ? <tr><td colSpan={7} className="atable__empty">Aún no hay códigos. Crea el primero abajo.</td></tr> : null}
+          {codes.length === 0 ? <tr><td colSpan={7} className="atable__empty">Aún no hay códigos. Usa «Crear código».</td></tr> : null}
         </tbody>
       </table></div>
-      <form action={action} className="aform" noValidate id="promo-form" ref={formRef} onChange={onChange}>
-        <div><h2 className="h4" id="nuevo-codigo">Nuevo código</h2><p className="muted">Para editar uno existente, escribe el mismo código.</p></div>
+      {formOpen || dirty || state.status === "error" ? null : <div><button type="button" className="btn btn--ghost" onClick={() => setFormOpen(true)}>+ Crear código</button></div>}
+      <span id="nuevo-codigo" />
+      <form action={action} className="aform" noValidate id="promo-form" ref={formRef} onChange={onChange} hidden={!(formOpen || dirty || state.status === "error")}>
+        <div className="aform__head"><h2 className="h4">Nuevo código</h2><p className="muted">Para editar uno existente, escribe el mismo código.</p></div>
         <div className="aform__grid">
           <Field label="Código" name="code" error={fe.code}><Input name="code" placeholder="VERANO20" required error={fe.code} /></Field>
           <Field label="% descuento" name="discount_pct" error={fe.discount_pct}><Input name="discount_pct" type="number" min={1} max={90} defaultValue={10} error={fe.discount_pct} /></Field>
