@@ -14,8 +14,8 @@ const ROUTES: Array<[string, string, RegExp]> = [
   ["Informes y estadísticas", "/admin/analiticas", /^Analíticas$/],
   ["Colecciones", "/admin/colecciones", /^Colecciones$/],
   ["Descuentos", "/admin/descuentos", /^Descuentos$/],
-  ["Correo", "/admin/correo", /^Correo$/],
-  ["Configuración", "/admin/configuracion", /^Configuración$/],
+  ["Notificaciones", "/admin/correo", /^Notificaciones$/],
+  ["General", "/admin/configuracion", /^Configuración$/],
 ];
 
 test.describe("Panel de administración", () => {
@@ -135,40 +135,43 @@ test.describe("Panel de administración", () => {
     await page.getByRole("navigation", { name: "Tipo" }).getByRole("link", { name: "Sol", exact: true }).click();
     await expect(page).toHaveURL(/tipo=sol/);
     await expect(page.locator(".atable tbody tr").first()).toBeVisible();
-    const kinds = await page.locator(".atable tbody tr td:nth-child(5)").allTextContents();
+    const kinds = await page.locator(".atable tbody tr td:nth-child(7)").allTextContents();
     expect(kinds.length).toBeGreaterThan(0);
     for (const k of kinds) expect(k).toBe("Sol");
 
-    const sku = ((await page.locator(".atable tbody tr td:nth-child(4)").first().textContent()) ?? "").trim();
+    const sku = ((await page.locator(".atable tbody tr td:nth-child(9)").first().textContent()) ?? "").trim();
     const search = page.getByRole("searchbox", { name: "Buscar por nombre o SKU" });
     await search.fill(sku);
     await search.press("Enter");
     await expect(page).toHaveURL(/q=/);
-    await expect(page.locator(".atable tbody tr td:nth-child(4)", { hasText: sku }).first()).toBeVisible();
+    await expect(page.locator(".atable tbody tr td:nth-child(9)", { hasText: sku }).first()).toBeVisible();
   });
 
-  test("productos: la grilla de tarjetas es la vista por defecto y se recuerda lista/tarjetas", async ({ page }) => {
+  test("productos: la lista es la vista por defecto (como Shopify) y se recuerda lista/tarjetas", async ({ page }) => {
     await page.goto("/admin/productos");
     await page.evaluate(() => localStorage.removeItem("allister.admin.products.view"));
     await page.reload();
+    await expect(page.getByRole("radio", { name: "Lista" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator(".atable")).toBeVisible();
+    await expect(page.locator(".atable thead")).toContainText("Inventario");
     const grid = page.getByRole("list", { name: "Productos" });
+    await page.getByRole("radio", { name: "Tarjetas" }).click();
     await expect(grid).toBeVisible();
     expect(await grid.locator(".acardp").count()).toBeGreaterThan(0);
     await expect(grid.locator(".acardp .apill").first()).toBeVisible();
-    await page.getByRole("radio", { name: "Lista" }).click();
-    await expect(page.locator(".atable")).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("radio", { name: "Lista" })).toHaveAttribute("aria-checked", "true");
-    await expect(page.locator(".atable")).toBeVisible();
-    await page.getByRole("radio", { name: "Tarjetas" }).click();
+    await expect(page.getByRole("radio", { name: "Tarjetas" })).toHaveAttribute("aria-checked", "true");
     await expect(grid).toBeVisible();
     // Productos con opciones (Filtro Azul) muestran la etiqueta "Aumento".
     await page.goto("/admin/productos?tipo=optico");
     await expect(page.locator(".acardp .apill--opt", { hasText: "Aumento" }).first()).toBeVisible();
+    await page.getByRole("radio", { name: "Lista" }).click();
+    await expect(page.locator(".atable")).toBeVisible();
   });
 
   test("productos: clic en una tarjeta abre el editor sin guardar nada", async ({ page }) => {
     await page.goto("/admin/productos?tipo=optico");
+    await page.getByRole("radio", { name: "Tarjetas" }).click();
     const card = page.locator(".acardp__link").first();
     const name = ((await card.locator(".acardp__name").textContent()) ?? "").trim();
     await card.click();
@@ -178,7 +181,9 @@ test.describe("Panel de administración", () => {
     for (const t of ["Título y descripción", "Precio", "Inventario", "Organización", "Opciones", "Características de los cristales", "Vista previa en buscadores"]) {
       await expect(page.getByRole("heading", { level: 2, name: t, exact: true })).toBeVisible();
     }
-    await expect(page.getByRole("switch")).toBeVisible();
+    // Como Shopify: "Estado" (Activo / Borrador) en la columna derecha; se guarda con el resto.
+    await expect(page.getByRole("combobox", { name: "Estado" })).toBeVisible();
+    for (const t of ["Estado", "Multimedia"]) await expect(page.getByRole("heading", { level: 2, name: t, exact: true })).toBeVisible();
     // La barra "Cambios sin guardar" aparece al editar y desaparece al descartar (no se guarda nada).
     await expect(page.getByRole("region", { name: "Guardar cambios" })).toHaveCount(0);
     await page.waitForLoadState("networkidle"); // el formulario debe estar hidratado para detectar el cambio

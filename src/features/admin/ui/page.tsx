@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Icon, type IconName } from "./icons";
+import { NAV, NAV_CHANNELS, NAV_FOOT } from "./nav-config";
 import s from "./page.module.css";
 
 export const btn = { primary: s.btnPrimary, secondary: s.btnSecondary, plain: s.btnPlain, danger: s.btnDanger } as const;
@@ -9,7 +10,17 @@ export const filterCls = { form: s.filterForm, search: s.filterSearch, select: s
 
 export type MoreAction = { label: string; href: string; icon?: IconName; external?: boolean };
 
-export function PageHeader({ title, back, meta, subtitle, primary, secondary, more }: {
+/** Ícono de la sección según el menú (Pedidos, Productos…), como en la cabecera de Shopify. */
+function sectionIcon(label: string): IconName | undefined {
+  return [...NAV, ...NAV_CHANNELS, NAV_FOOT].find((n) => n.label === label)?.icon;
+}
+
+/**
+ * Cabecera de página igual a Shopify:
+ * - Índices (sin `back`): fila compacta con ícono + título a la izquierda y acciones a la derecha.
+ * - Detalles (con `back`): fila con ← y la ruta (Productos / nombre), y debajo el título grande con sus etiquetas.
+ */
+export function PageHeader({ title, back, meta, subtitle, primary, secondary, more, icon }: {
   title: ReactNode;
   back?: { href: string; label: string };
   meta?: ReactNode;
@@ -17,30 +28,44 @@ export function PageHeader({ title, back, meta, subtitle, primary, secondary, mo
   primary?: ReactNode;
   secondary?: ReactNode;
   more?: MoreAction[];
+  icon?: IconName;
 }) {
+  const ic = icon ?? sectionIcon(back ? back.label : typeof title === "string" ? title : "");
+  const actions = primary || secondary || more?.length ? (
+    <div className={s.actions}>
+      {secondary}
+      {more?.length ? <MoreActions items={more} /> : null}
+      {primary}
+    </div>
+  ) : null;
   return (
-    <header className={s.head}>
-      <div className={s.headMain}>
-        {back ? (
-          <Link href={back.href} className={s.back} aria-label={`Volver a ${back.label}`} title={`Volver a ${back.label}`}>
-            <Icon name="arrow-left" />
-          </Link>
-        ) : null}
-        <div className={s.headText}>
-          <div className={s.titleRow}>
-            <h1 className={s.title}>{title}</h1>
-            {meta ? <div className={s.meta}>{meta}</div> : null}
-          </div>
-          {subtitle ? <p className={s.subtitle}>{subtitle}</p> : null}
+    <header className={`${s.head} ${back ? s.headDetail : ""}`}>
+      <div className={s.bar}>
+        <div className={s.crumbs}>
+          {back ? (
+            <Link href={back.href} className={s.back} aria-label={`Volver a ${back.label}`} title={`Volver a ${back.label}`}>
+              <Icon name="arrow-left" />
+            </Link>
+          ) : null}
+          {ic ? <Icon name={ic} className={s.crumbIcon} /> : null}
+          {back ? (
+            <Link href={back.href} className={s.crumbLink}>{back.label}</Link>
+          ) : (
+            <div className={s.titleRow}>
+              <h1 className={s.titleSm}>{title}</h1>
+              {meta ? <div className={s.meta}>{meta}</div> : null}
+            </div>
+          )}
         </div>
+        {actions}
       </div>
-      {primary || secondary || more?.length ? (
-        <div className={s.actions}>
-          {secondary}
-          {more?.length ? <MoreActions items={more} /> : null}
-          {primary}
+      {back ? (
+        <div className={s.titleRow}>
+          <h1 className={s.title}>{title}</h1>
+          {meta ? <div className={s.meta}>{meta}</div> : null}
         </div>
       ) : null}
+      {subtitle ? <p className={s.subtitle}>{subtitle}</p> : null}
     </header>
   );
 }

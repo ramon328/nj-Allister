@@ -2121,7 +2121,8 @@ a.contact__card:hover { background: rgba(21, 19, 17, 0.08); }
 .peditor__arrow svg { width: 18px; height: 18px; }
 .peditor__arrow:hover { background: rgba(21, 19, 17, 0.05); }
 .peditor__arrow.is-off { opacity: 0.3; box-shadow: inset 0 0 0 1px rgba(21, 19, 17, 0.08); }
-.peditor__titlebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
+.peditor__titlebar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.peditor__titlebar .peditor__actions { margin-left: auto; }
 .peditor__h1 { overflow-wrap: anywhere; }
 .peditor__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
 .pstatus { display: inline-flex; align-items: center; gap: 0.55rem; min-height: 44px; padding: 0 1.1rem; border-radius: 999px; background: rgba(21, 19, 17, 0.06); font-size: 0.85rem; font-weight: 500; color: var(--ink-2); transition: background-color 0.25s; }
@@ -2129,12 +2130,15 @@ a.contact__card:hover { background: rgba(21, 19, 17, 0.08); }
 .pstatus.is-on { background: rgba(61, 106, 63, 0.12); color: #2f5531; }
 .pstatus.is-on .pstatus__dot { background: #3d6a3f; box-shadow: 0 0 0 3px rgba(61, 106, 63, 0.2); }
 .pstatus[aria-busy="true"] { opacity: 0.6; }
-.peditor__grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.5rem; align-items: start; }
-.peditor__media { position: sticky; top: 1.5rem; }
-.peditor__fields { display: grid; gap: 1rem; min-width: 0; }
-.pcard-ed { display: grid; gap: 0.9rem; padding: 1.4rem 1.5rem; border-radius: var(--r-lg); background: #fff; box-shadow: inset 0 0 0 1px rgba(21, 19, 17, 0.06); min-width: 0; }
+/* Ficha de producto como Shopify: columna principal ancha + columna derecha de ~1/3 (Estado, Organización). */
+.peditor__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.peditor__fields, .peditor__side { display: grid; gap: 1rem; min-width: 0; }
+.peditor__side .pcard-ed { padding: 1rem; gap: 0.75rem; }
+.peditor__side .aform__fs legend { text-transform: none; letter-spacing: 0; font-size: 0.8125rem; font-weight: 500; color: var(--ink); }
+.peditor__side .chips { gap: 0.35rem; }
+.pcard-ed { display: grid; gap: 0.9rem; padding: 1rem 1.25rem; border-radius: var(--r-lg); background: #fff; box-shadow: inset 0 0 0 1px rgba(21, 19, 17, 0.06); min-width: 0; }
 .pcard-ed__head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
-.pcard-ed__title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 500; letter-spacing: -0.01em; }
+.pcard-ed__title { font-family: var(--font-body); font-size: 0.875rem; font-weight: 650; letter-spacing: 0; }
 .pcard-ed .aform__fs { margin-bottom: 0; }
 .peditor__saving { font-size: 0.88rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .peditor__preset { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
@@ -2160,7 +2164,9 @@ a.contact__card:hover { background: rgba(21, 19, 17, 0.08); }
 .pgal__main { position: relative; aspect-ratio: 1; border-radius: var(--r-md); background: var(--cream); overflow: hidden; display: grid; place-items: center; }
 .pgal__main img { object-fit: contain; padding: 6%; }
 .pgal__empty { color: var(--ink-3); font-size: 0.9rem; padding: 1rem; text-align: center; }
-.pgal__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 0.6rem; }
+.pgal__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 0.6rem; }
+.pgal__grid .pgal__item.is-main { grid-column: span 2; grid-row: span 2; }
+.pgal__main--empty { aspect-ratio: auto; min-height: 8rem; border: 1px dashed #c9c9c9; background: #fafafa; }
 .pgal__item { position: relative; aspect-ratio: 1; border-radius: 0.75rem; overflow: hidden; background: var(--cream); cursor: grab; box-shadow: inset 0 0 0 1px rgba(21, 19, 17, 0.06); }
 .pgal__item img { width: 100%; height: 100%; object-fit: contain; }
 .pgal__item.is-main { box-shadow: inset 0 0 0 2px var(--accent); }
@@ -2185,7 +2191,6 @@ a.contact__card:hover { background: rgba(21, 19, 17, 0.08); }
 @media (prefers-reduced-motion: reduce) { .savebar { animation: none; } }
 @media (max-width: 900px) {
   .peditor__grid { grid-template-columns: 1fr; }
-  .peditor__media { position: static; }
   .pgal__tools { opacity: 1; }
   .optedit__vals thead { display: none; }
   .optedit__vals tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; padding-block: 0.4rem; border-bottom: 1px solid var(--line); }

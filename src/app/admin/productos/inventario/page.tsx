@@ -46,7 +46,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                   <td className="atable__img">{p.image_url ? <Image src={p.image_url} alt="" width={48} height={48} /> : <span className="atable__ph" aria-hidden="true" />}</td>
                   <td><Link href={`/admin/productos/${p.id}`} className="link-underline">{p.name}</Link>{p.color_label ? <><br /><small>{p.color_label}</small></> : null}</td>
                   <td className="nowrap">{p.sku}</td>
-                  <td>{p.active ? <Badge tone="ok">Visible</Badge> : <Badge>Oculto</Badge>}</td>
+                  <td>{p.active ? <span className="tag tag--ok tag--live">Activo</span> : <Badge tone="info">Borrador</Badge>}</td>
                   <td className="num"><StockInline id={p.id} stock={p.stock} /></td>
                 </tr>
               ))}

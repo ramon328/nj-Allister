@@ -68,6 +68,13 @@
 .nav ul { display: flex; flex-direction: column; gap: 1px; }
 .group { margin: 1.1rem 0 0.3rem; padding: 0 0.5rem; font-size: 0.75rem; font-weight: 500; color: #a6a6a6; }
 .navFoot { margin-top: auto; padding-top: 1rem; }
+.settingsBack {
+  display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; padding: 0.3rem 0.5rem; border-radius: 0.5rem;
+  color: #e3e3e3; font-weight: 550;
+}
+.settingsBack:hover { background: #1f1f1f; color: #fff; }
+.settingsBack svg { width: 16px; height: 16px; }
+.settingsTitle { margin: 0.9rem 0 0.4rem; padding: 0 0.5rem; font-size: 0.875rem; font-weight: 650; color: #fff; }
 .item { display: flex; flex-direction: column; }
 .row { position: relative; display: flex; align-items: center; }
 .link {
@@ -133,7 +140,7 @@
   border-radius: 0.75rem; background: var(--cream);
   padding: 1.25rem clamp(1rem, 3vw, 2rem) 5rem;
 }
-.content { max-width: 62rem; margin: 0 auto; }
+.content { max-width: 75rem; margin: 0 auto; }
 
 /* Títulos de página del panel: escala de herramienta. */
 :global(.admin__main) :global(h1.h2) { font-size: 1.25rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
@@ -271,6 +278,8 @@
 .shell :global(.tag--bad) { background: #fedad9; color: #8e0b21; }
 .shell :global(.tag--info) { background: #e0f0ff; color: #00527c; }
 .shell :global(.tag--accent) { background: #ebebeb; color: #303030; }
+/* Producto "Activo": verde, igual que Shopify. */
+.shell :global(.tag--live) { background: #affebf; color: #014b40; }
 
 .shell :global(.atable) { border-radius: 0; box-shadow: none; font-size: 0.8125rem; }
 .shell :global(.atable th) {

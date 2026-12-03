@@ -10,7 +10,7 @@ import { getTikTokConnection } from "@/features/tiktok/server";
 import { adminLoadTracking, getPixelConfig } from "@/features/channels/queries";
 import { getAnalytics } from "@/features/analytics/queries";
 import { getSessionProfile } from "@/lib/auth/session";
-import { Card, EmptyState, PageHeader, TwoCol, btn } from "@/features/admin/ui/page";
+import { Card, EmptyState, PageHeader, btn } from "@/features/admin/ui/page";
 import { Icon, type IconName } from "@/features/admin/ui/icons";
 import { FulfillmentBadge, PaymentBadge } from "@/features/orders/ui/admin-badges";
 import s from "@/features/admin/ui/home.module.css";
@@ -54,6 +54,26 @@ export default async function AdminHome() {
   if (lowStock) tasks.push({ icon: "box", warn: true, href: "/admin/productos/inventario", text: <><strong>{lowStock} {lowStock === 1 ? "producto" : "productos"}</strong> con 2 unidades o menos</> });
   if (!mailOn) tasks.push({ icon: "mail", warn: true, href: "/admin/correo", text: <><strong>Correos desactivados:</strong> conecta Gmail para enviar confirmaciones</> });
 
+  // Guía de configuración: arriba mientras falten pasos (como Shopify); al completarla baja al final.
+  const setupDone = doneSteps === steps.length;
+  const setupCard = (
+    <Card title="Configura tu tienda" id="configura">
+      <div className={s.setupHead}>
+        <span className={s.progress} role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneSteps} aria-label="Pasos completados"><span style={{ width: `${(doneSteps / steps.length) * 100}%` }} /></span>
+        <span className={s.progressText}>{doneSteps} de {steps.length}</span>
+      </div>
+      <ol className={s.steps}>
+        {steps.map((x) => (
+          <li key={x.key} className={`${s.step} ${x.done ? s.done : ""}`}>
+            <span className={s.mark} aria-hidden="true">{x.done ? <Icon name="check" /> : null}</span>
+            <span><span className={s.stepTitle}>{x.title}</span><small>{x.done ? "Listo" : x.hint}</small></span>
+            {x.done ? <span className="sr-only">Completado</span> : <Link href={x.href} className={btn.secondary} aria-label={`${x.title}: configurar`}>Configurar</Link>}
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+
   return (
     <div className={s.root}>
       <PageHeader
@@ -68,75 +88,55 @@ export default async function AdminHome() {
         <Link href="/admin/pedidos?vista=sin-preparar" className={s.stat}><span>Por preparar</span><strong>{toFulfil}</strong><small>{counts.shipped} {counts.shipped === 1 ? "enviado" : "enviados"} en camino</small></Link>
         <Link href="/admin/analiticas" className={s.stat}><span>Ticket promedio 30 días</span><strong>{a30.aov.value ? formatCLP(a30.aov.value) : "—"}</strong><small>{a30.units.value} unidades vendidas</small></Link>
       </section>
-      <TwoCol
-        main={
-          <>
-            <Card title="Pendientes" id="pendientes">
-              {tasks.length ? (
-                <div className={s.tasks}>
-                  {tasks.map((x) => (
-                    <Link key={x.href + x.icon} href={x.href} className={`${s.task} ${x.warn ? s.taskWarn : ""}`}>
-                      <span className={s.taskIcon}><Icon name={x.icon} /></span>
-                      <span className={s.taskText}>{x.text}</span>
-                      <Icon name="chevron" className={s.taskGo} />
-                    </Link>
-                  ))}
-                </div>
-              ) : <p className={s.allDone}>Todo al día: no hay pedidos por preparar ni alertas.</p>}
-            </Card>
-            <Card title="Últimos pedidos" id="ultimos" actions={<Link href="/admin/pedidos" className={btn.plain}>Ver todos</Link>} flush>
-              {recent.length === 0 ? (
-                <EmptyState compact title="Aún no hay pedidos">Comparte la tienda: los pedidos aparecen aquí al instante.</EmptyState>
-              ) : (
-                <div className="atable-wrap"><table className="atable">
-                  <thead><tr><th>Pedido</th><th>Fecha</th><th>Cliente</th><th className="num">Total</th><th>Pago</th><th>Preparación</th></tr></thead>
-                  <tbody>
-                    {recent.slice(0, 6).map((o) => (
-                      <tr key={o.id}>
-                        <td><Link href={`/admin/pedidos/${o.id}`} className="link-underline"><strong>#{o.number}</strong></Link></td>
-                        <td className="nowrap">{formatDateTime(o.created_at)}</td>
-                        <td>{o.guest_name}</td>
-                        <td className="num">{formatCLP(o.total_clp)}</td>
-                        <td><PaymentBadge order={o} /></td>
-                        <td><FulfillmentBadge order={o} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table></div>
-              )}
-            </Card>
-          </>
-        }
-        side={
-          <>
-            <Card title="Configura tu tienda" id="configura">
-              <div className={s.setupHead}>
-                <span className={s.progress} role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneSteps} aria-label="Pasos completados"><span style={{ width: `${(doneSteps / steps.length) * 100}%` }} /></span>
-                <span className={s.progressText}>{doneSteps} de {steps.length}</span>
-              </div>
-              <ol className={s.steps}>
-                {steps.map((x) => (
-                  <li key={x.key} className={`${s.step} ${x.done ? s.done : ""}`}>
-                    <span className={s.mark} aria-hidden="true">{x.done ? <Icon name="check" /> : null}</span>
-                    <span><span className={s.stepTitle}>{x.title}</span><small>{x.done ? "Listo" : x.hint}</small></span>
-                    {x.done ? <span className="sr-only">Completado</span> : <Link href={x.href} className={btn.secondary} aria-label={`${x.title}: configurar`}>Configurar</Link>}
-                  </li>
+      {/* Una sola columna centrada, como el Inicio de Shopify: guía de configuración, pendientes y feed. */}
+      <div className={s.feed}>
+        {setupDone ? null : setupCard}
+        <Card title="Pendientes" id="pendientes">
+          {tasks.length ? (
+            <div className={s.tasks}>
+              {tasks.map((x) => (
+                <Link key={x.href + x.icon} href={x.href} className={`${s.task} ${x.warn ? s.taskWarn : ""}`}>
+                  <span className={s.taskIcon}><Icon name={x.icon} /></span>
+                  <span className={s.taskText}>{x.text}</span>
+                  <Icon name="chevron" className={s.taskGo} />
+                </Link>
+              ))}
+            </div>
+          ) : <p className={s.allDone}>Todo al día: no hay pedidos por preparar ni alertas.</p>}
+        </Card>
+        <Card title="Últimos pedidos" id="ultimos" actions={<Link href="/admin/pedidos" className={btn.plain}>Ver todos</Link>} flush>
+          {recent.length === 0 ? (
+            <EmptyState compact title="Aún no hay pedidos">Comparte la tienda: los pedidos aparecen aquí al instante.</EmptyState>
+          ) : (
+            <div className="atable-wrap"><table className="atable">
+              <thead><tr><th>Pedido</th><th>Fecha</th><th>Cliente</th><th className="num">Total</th><th>Pago</th><th>Preparación</th></tr></thead>
+              <tbody>
+                {recent.slice(0, 6).map((o) => (
+                  <tr key={o.id}>
+                    <td><Link href={`/admin/pedidos/${o.id}`} className="link-underline"><strong>#{o.number}</strong></Link></td>
+                    <td className="nowrap">{formatDateTime(o.created_at)}</td>
+                    <td>{o.guest_name}</td>
+                    <td className="num">{formatCLP(o.total_clp)}</td>
+                    <td><PaymentBadge order={o} /></td>
+                    <td><FulfillmentBadge order={o} /></td>
+                  </tr>
                 ))}
-              </ol>
-            </Card>
-            <Card title="Accesos rápidos" id="accesos">
-              <div className={s.links}>
-                <Link href="/admin/productos/nuevo" className={s.link}><Icon name="plus" />Nuevo producto</Link>
-                <Link href="/admin/descuentos" className={s.link}><Icon name="discounts" />Crear descuento</Link>
-                <Link href="/admin/productos/importar" className={s.link}><Icon name="products" />Importar</Link>
-                <Link href="/admin/clientes" className={s.link}><Icon name="customers" />Clientes</Link>
-                <Link href="/admin/analiticas" className={s.link}><Icon name="analytics" />Analíticas</Link>
-                <Link href="/admin/pagos" className={s.link}><Icon name="card" />Pagos</Link>
-              </div>
-            </Card>
-          </>
-        }
-      />
+              </tbody>
+            </table></div>
+          )}
+        </Card>
+        {setupDone ? setupCard : null}
+        <Card title="Accesos rápidos" id="accesos">
+          <div className={s.links}>
+            <Link href="/admin/productos/nuevo" className={s.link}><Icon name="plus" />Nuevo producto</Link>
+            <Link href="/admin/descuentos" className={s.link}><Icon name="discounts" />Crear descuento</Link>
+            <Link href="/admin/productos/importar" className={s.link}><Icon name="products" />Importar</Link>
+            <Link href="/admin/clientes" className={s.link}><Icon name="customers" />Clientes</Link>
+            <Link href="/admin/analiticas" className={s.link}><Icon name="analytics" />Analíticas</Link>
+            <Link href="/admin/pagos" className={s.link}><Icon name="card" />Pagos</Link>
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }

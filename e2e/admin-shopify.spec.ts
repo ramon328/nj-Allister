@@ -25,7 +25,7 @@ test.describe("Panel estilo Shopify", () => {
   test("buscador ⌘K: encuentra productos por SKU y pedidos por número", async ({ page }) => {
     await page.goto("/admin/productos?orden=nombre");
     await page.getByRole("radio", { name: "Lista" }).click();
-    const sku = ((await page.locator(".atable tbody tr td:nth-child(4)").first().textContent()) ?? "").trim();
+    const sku = ((await page.locator(".atable tbody tr td:nth-child(9)").first().textContent()) ?? "").trim();
     await page.getByRole("button", { name: /^Buscar/ }).click();
     const dlg = page.getByRole("dialog", { name: "Buscar en el panel" });
     await dlg.getByRole("combobox", { name: "Buscar" }).fill(sku);

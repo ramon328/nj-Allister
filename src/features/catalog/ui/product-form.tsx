@@ -7,7 +7,7 @@ import { initialFormState, type FormState } from "@/lib/form-state";
 import { formatCLP, pctOff, slugify } from "@/lib/format";
 import { BRAND, plainText, productTitle, truncate } from "@/features/seo/constants";
 import type { CollectionView, OptionPresetRow, ProductOption, ProductRow } from "@/lib/supabase/database.types";
-import { createProduct, deleteProduct, setProductFlags, updateProduct, uploadProductPhotos } from "../actions";
+import { createProduct, deleteProduct, updateProduct, uploadProductPhotos } from "../actions";
 import { cleanOptions, OptionsEditor } from "./options-editor";
 import { RichText } from "./rich-text";
 
@@ -23,6 +23,7 @@ type Props = {
 };
 
 const FORM_ID = "product-form";
+const UPLOAD_ID = "product-photos-upload";
 
 function Card({ title, children, aside, id }: { title: string; children: ReactNode; aside?: ReactNode; id?: string }) {
   return (
@@ -73,10 +74,10 @@ export function ProductForm({ product, collections, selected, presets = [], canD
 
   const descRef = useRef<HTMLTextAreaElement>(null);
   const [descPreview, setDescPreview] = useState(false);
+  // La subida de fotos va en su propio formulario (fuera del de producto: los formularios no se anidan).
+  const [upState, upload, uploading] = useActionState(uploadProductPhotos, initialFormState);
   const [deleting, startDelete] = useTransition();
   const [deleteState, setDeleteState] = useState<FormState>(initialFormState);
-  const [flagging, startFlag] = useTransition();
-  const [flagState, setFlagState] = useState<FormState>(initialFormState);
 
   useEffect(() => {
     if (!dirty) return;
@@ -138,16 +139,6 @@ export function ProductForm({ product, collections, selected, presets = [], canD
     touch();
   }
 
-  function quickToggle() {
-    if (!product) { setActive((v) => !v); touch(); return; }
-    const next = !active;
-    startFlag(async () => {
-      const r = await setProductFlags(product.id, { active: next });
-      setFlagState(r);
-      if (r.status === "success") setActive(next);
-    });
-  }
-
   return (
     <div className="peditor">
       {product ? (
@@ -161,14 +152,11 @@ export function ProductForm({ product, collections, selected, presets = [], canD
           </div>
           <div className="peditor__titlebar">
             <h1 className="h2 peditor__h1">{product.name}</h1>
+            {product.active ? <span className="tag tag--ok tag--live">Activo</span> : <span className="tag tag--info">Borrador</span>}
             <div className="peditor__actions">
-              <button type="button" role="switch" aria-checked={active} className={`pstatus ${active ? "is-on" : ""}`} onClick={quickToggle} disabled={flagging} aria-busy={flagging}>
-                <span className="pstatus__dot" aria-hidden="true" />{active ? "Visible en la tienda" : "Oculto"}
-              </button>
               <a href={`/lentes/${product.slug}`} className="link-underline" target="_blank" rel="noopener">Ver en la tienda ↗</a>
             </div>
           </div>
-          {flagState.status === "error" && flagState.message ? <Banner tone="error">{flagState.message}</Banner> : null}
           {created ? <Banner tone="success">Producto creado. Ahora puedes subir fotos.</Banner> : null}
         </header>
       ) : (
@@ -178,12 +166,9 @@ export function ProductForm({ product, collections, selected, presets = [], canD
         </header>
       )}
 
-      <div className="peditor__grid">
-        <div className="peditor__media">
-          <Gallery product={product} photos={photos} name={name} dirty={dirty} onChange={(p) => { setPhotos(p); touch(); }} />
-        </div>
-
-        <form key={formKey} id={FORM_ID} action={action} className="peditor__fields" noValidate onInput={touch}>
+      {/* Como Shopify: columna principal (título, multimedia, precio, inventario…) y columna derecha (estado y organización). */}
+      <form key={formKey} id={FORM_ID} action={action} className="peditor__grid" noValidate onInput={touch}>
+        <div className="peditor__fields">
           {product ? <input type="hidden" name="id" value={product.id} /> : null}
           <input type="hidden" name="image_url" value={photos[0] ?? ""} />
           <input type="hidden" name="gallery_images" value={photos.slice(1).join("\n")} />
@@ -217,6 +202,8 @@ export function ProductForm({ product, collections, selected, presets = [], canD
             <Field label="Destacados de la ficha (uno por línea)" name="features" error={fe.features}><Textarea name="features" rows={3} defaultValue={(product?.features ?? []).join("\n")} placeholder={"Polarizado\nUV 400"} /></Field>
           </Card>
 
+          <Gallery product={product} photos={photos} name={name} dirty={dirty} onChange={(p) => { setPhotos(p); touch(); }} upState={upState} uploading={uploading} />
+
           <Card title="Precio" id="pc-price">
             <div className="aform__grid">
               <Field label="Precio (CLP)" name="price_clp" error={fe.price_clp}><Input name="price_clp" type="number" inputMode="numeric" min={0} step={10} value={price} onChange={(e) => setPrice(e.target.value)} required error={fe.price_clp} /></Field>
@@ -229,30 +216,6 @@ export function ProductForm({ product, collections, selected, presets = [], canD
             <div className="aform__grid">
               <Field label="Stock" name="stock" error={fe.stock}><Input name="stock" type="number" inputMode="numeric" min={0} defaultValue={product?.stock ?? 0} required error={fe.stock} /></Field>
               <Field label="SKU" name="sku" error={fe.sku}><Input name="sku" defaultValue={product?.sku ?? ""} required error={fe.sku} autoCapitalize="characters" /></Field>
-            </div>
-          </Card>
-
-          <Card title="Organización" id="pc-org">
-            <div className="aform__grid">
-              <Field label="Tipo" name="kind" error={fe.kind}>
-                <Select name="kind" defaultValue={product?.kind ?? "sol"}><option value="sol">Sol</option><option value="optico">Óptico</option><option value="lectura">Lectura</option></Select>
-              </Field>
-              <Field label="Modelo (agrupa colores)" name="model_code" hint="Mismo código = mismo modelo en otros colores." error={fe.model_code}><Input name="model_code" defaultValue={product?.model_code ?? ""} error={fe.model_code} /></Field>
-              <Field label="Color" name="color_label" error={fe.color_label}><Input name="color_label" value={color} onChange={(e) => setColor(e.target.value)} error={fe.color_label} /></Field>
-              <Field label="Muestra de color" name="color_hex" error={fe.color_hex}><Input name="color_hex" type="color" className="input--color" defaultValue={product?.color_hex ?? "#000000"} error={fe.color_hex} /></Field>
-            </div>
-            <fieldset className="aform__fs">
-              <legend>Colecciones</legend>
-              <div className="chips">
-                {collections.map((c) => (
-                  <label key={c.id} className="chip chip--check"><input type="checkbox" name="collections" value={c.id} defaultChecked={selected.includes(c.id)} /> {c.name}</label>
-                ))}
-              </div>
-            </fieldset>
-            <Field label="Etiquetas (separadas por coma)" name="tags" error={fe.tags}><Input name="tags" defaultValue={(product?.tags ?? []).join(", ")} /></Field>
-            <div className="aform__row">
-              <label className="check check--dark"><input type="checkbox" checked={active} onChange={(e) => { setActive(e.target.checked); touch(); }} /> <span>Visible en la tienda</span></label>
-              <label className="check check--dark"><input type="checkbox" name="featured" defaultChecked={product?.featured ?? false} /> <span>Destacado en portada</span></label>
             </div>
           </Card>
 
@@ -294,8 +257,41 @@ export function ProductForm({ product, collections, selected, presets = [], canD
               {deleteState.status === "error" && deleteState.message ? <Banner tone="error">{deleteState.message}</Banner> : null}
             </div>
           ) : null}
-        </form>
-      </div>
+        </div>
+
+        <aside className="peditor__side" aria-label="Estado y organización">
+          <Card title="Estado" id="pc-status">
+            <label className="sr-only" htmlFor="pc-status-select">Estado</label>
+            <select id="pc-status-select" className="input input--select" value={active ? "activo" : "borrador"} onChange={(e) => { setActive(e.target.value === "activo"); touch(); }}>
+              <option value="activo">Activo</option>
+              <option value="borrador">Borrador</option>
+            </select>
+            <p className="field-msg">{active ? "Se ve en la tienda." : "Oculto: no aparece en la tienda."}</p>
+            <label className="check check--dark"><input type="checkbox" name="featured" defaultChecked={product?.featured ?? false} /> <span>Destacado en portada</span></label>
+          </Card>
+
+          <Card title="Organización" id="pc-org">
+            <Field label="Tipo de producto" name="kind" error={fe.kind}>
+              <Select name="kind" defaultValue={product?.kind ?? "sol"}><option value="sol">Sol</option><option value="optico">Óptico</option><option value="lectura">Lectura</option></Select>
+            </Field>
+            <fieldset className="aform__fs">
+              <legend>Colecciones</legend>
+              <div className="chips">
+                {collections.map((c) => (
+                  <label key={c.id} className="chip chip--check"><input type="checkbox" name="collections" value={c.id} defaultChecked={selected.includes(c.id)} /> {c.name}</label>
+                ))}
+              </div>
+            </fieldset>
+            <Field label="Etiquetas (separadas por coma)" name="tags" error={fe.tags}><Input name="tags" defaultValue={(product?.tags ?? []).join(", ")} /></Field>
+            <Field label="Modelo (agrupa colores)" name="model_code" hint="Mismo código = mismo modelo en otros colores." error={fe.model_code}><Input name="model_code" defaultValue={product?.model_code ?? ""} error={fe.model_code} /></Field>
+            <div className="aform__grid">
+              <Field label="Color" name="color_label" error={fe.color_label}><Input name="color_label" value={color} onChange={(e) => setColor(e.target.value)} error={fe.color_label} /></Field>
+              <Field label="Muestra de color" name="color_hex" error={fe.color_hex}><Input name="color_hex" type="color" className="input--color" defaultValue={product?.color_hex ?? "#000000"} error={fe.color_hex} /></Field>
+            </div>
+          </Card>
+        </aside>
+      </form>
+      {product ? <form id={UPLOAD_ID} action={upload} hidden /> : null}
 
       {dirty || !product ? (
         <div className="savebar" role="region" aria-label="Guardar cambios">
@@ -311,8 +307,7 @@ export function ProductForm({ product, collections, selected, presets = [], canD
 }
 
 /** Galería: arrastrar para ordenar, elegir principal, quitar y subir. Se guarda con el formulario. */
-function Gallery({ product, photos, name, dirty, onChange }: { product?: ProductRow; photos: string[]; name: string; dirty: boolean; onChange: (p: string[]) => void }) {
-  const [upState, upload, uploading] = useActionState(uploadProductPhotos, initialFormState);
+function Gallery({ product, photos, name, dirty, onChange, upState, uploading }: { product?: ProductRow; photos: string[]; name: string; dirty: boolean; onChange: (p: string[]) => void; upState: FormState; uploading: boolean }) {
   const [drag, setDrag] = useState<number | null>(null);
   const move = (from: number, to: number) => {
     if (from === to || to < 0 || to >= photos.length) return;
@@ -324,16 +319,15 @@ function Gallery({ product, photos, name, dirty, onChange }: { product?: Product
   const onDrop = (e: DragEvent, to: number) => { e.preventDefault(); if (drag !== null) move(drag, to); setDrag(null); };
   const main = photos[0];
   return (
-    <section className="pgal" aria-labelledby="pgal-title">
-      <h2 id="pgal-title" className="sr-only">Fotos</h2>
-      <div className="pgal__main">
-        {main ? <Image src={main} alt={`Foto principal de ${name}`} fill sizes="(max-width: 900px) 100vw, 40vw" /> : <p className="pgal__empty">{product ? "Sin fotos todavía. Súbelas abajo." : "Crea el producto para subir fotos."}</p>}
-      </div>
+    <section className="pgal pcard-ed" aria-labelledby="pgal-title">
+      <h2 id="pgal-title" className="pcard-ed__title">Multimedia</h2>
+      {/* Como Shopify: la principal grande dentro de la grilla; sin fotos, solo el aviso. */}
+      {main ? null : <div className="pgal__main pgal__main--empty"><p className="pgal__empty">{product ? "Sin fotos todavía. Súbelas abajo." : "Crea el producto para subir fotos."}</p></div>}
       {photos.length ? (
         <ol className="pgal__grid" aria-label="Orden de las fotos">
           {photos.map((u, i) => (
             <li key={u} className={`pgal__item ${i === 0 ? "is-main" : ""} ${drag === i ? "is-drag" : ""}`} draggable onDragStart={() => setDrag(i)} onDragEnd={() => setDrag(null)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => onDrop(e, i)}>
-              <Image src={u} alt={`Foto ${i + 1}`} width={160} height={160} />
+              <Image src={u} alt={i === 0 ? `Foto principal de ${name}` : `Foto ${i + 1}`} width={i === 0 ? 320 : 160} height={i === 0 ? 320 : 160} />
               {i === 0 ? <span className="pgal__badge">Principal</span> : null}
               <div className="pgal__tools">
                 <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Mover foto ${i + 1} antes`}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
@@ -346,14 +340,15 @@ function Gallery({ product, photos, name, dirty, onChange }: { product?: Product
         </ol>
       ) : null}
       {product ? (
-        <form action={upload} className="pgal__upload">
-          <input type="hidden" name="id" value={product.id} />
-          <input type="file" name="photos" accept="image/*" multiple className="input" aria-label="Fotos a subir" disabled={dirty} />
-          <Btn type="submit" loading={uploading} variant="ghost" icon={false} disabled={dirty}>Subir fotos</Btn>
+        // Campos del formulario de subida (UPLOAD_ID); no cuentan como cambios del producto.
+        <div className="pgal__upload" onInput={(e) => e.stopPropagation()}>
+          <input type="hidden" name="id" value={product.id} form={UPLOAD_ID} />
+          <input type="file" name="photos" accept="image/*" multiple className="input" aria-label="Fotos a subir" disabled={dirty} form={UPLOAD_ID} />
+          <Btn type="submit" form={UPLOAD_ID} loading={uploading} variant="ghost" icon={false} disabled={dirty}>Subir fotos</Btn>
           {dirty ? <p className="field-msg">Guarda o descarta los cambios antes de subir fotos.</p> : <p className="field-msg">Arrastra para ordenar. Se optimizan a WebP de 1600 px.</p>}
           {upState.status === "error" && upState.message ? <Banner tone="error">{upState.message}</Banner> : null}
           {upState.status === "success" && upState.message ? <Banner tone="success">{upState.message}</Banner> : null}
-        </form>
+        </div>
       ) : null}
     </section>
   );

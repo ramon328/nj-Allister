@@ -19,20 +19,20 @@ const KIND: Record<string, string> = { sol: "Sol", optico: "Óptico", lectura: "
 const VIEW_KEY = "allister.admin.products.view";
 type View = "grid" | "list";
 
-/* Preferencia grilla / lista en localStorage, sin parpadeo de hidratación (servidor = grilla). */
+/* Preferencia lista / tarjetas en localStorage, sin parpadeo de hidratación. Por defecto lista, como Shopify. */
 const viewListeners = new Set<() => void>();
 const readView = (): View => {
   try {
-    return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
+    return localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "list";
   } catch {
-    return "grid";
+    return "list";
   }
 };
 function setView(v: View) {
   try { localStorage.setItem(VIEW_KEY, v); } catch { /* sin storage: solo esta vista */ }
   viewListeners.forEach((l) => l());
 }
-const useView = () => useSyncExternalStore((l) => { viewListeners.add(l); return () => viewListeners.delete(l); }, readView, () => "grid" as View);
+const useView = () => useSyncExternalStore((l) => { viewListeners.add(l); return () => viewListeners.delete(l); }, readView, () => "list" as View);
 
 function StockPill({ stock }: { stock: number }) {
   if (stock <= 0) return <span className="apill apill--bad">Agotado</span>;
@@ -41,7 +41,8 @@ function StockPill({ stock }: { stock: number }) {
 }
 
 function Status({ p }: { p: AdminProduct }) {
-  return p.active ? (p.featured ? <Badge tone="accent">Destacado</Badge> : <Badge tone="ok">Visible</Badge>) : <Badge>Oculto</Badge>;
+  // Mismos nombres que Shopify: Activo (se ve en la tienda) / Borrador (oculto).
+  return p.active ? (p.featured ? <Badge tone="accent">Destacado</Badge> : <span className="tag tag--ok tag--live">Activo</span>) : <Badge tone="info">Borrador</Badge>;
 }
 
 export function AdminProducts({ items, collections, presets = [], emptyText }: { items: AdminProduct[]; collections: CollectionView[]; presets?: OptionPresetRow[]; emptyText: string }) {
@@ -89,11 +90,11 @@ export function AdminProducts({ items, collections, presets = [], emptyText }: {
       ) : null}
       {dialog}
       <div className="aprods__toggle" role="radiogroup" aria-label="Vista">
-        <button type="button" role="radio" aria-checked={view === "grid"} className={`chip chip--sm ${view === "grid" ? "is-on" : ""}`} onClick={() => setView("grid")}>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.5" /><rect x="11" y="3" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.5" /><rect x="3" y="11" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.5" /><rect x="11" y="11" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>Tarjetas
-        </button>
         <button type="button" role="radio" aria-checked={view === "list"} className={`chip chip--sm ${view === "list" ? "is-on" : ""}`} onClick={() => setView("list")}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>Lista
+        </button>
+        <button type="button" role="radio" aria-checked={view === "grid"} className={`chip chip--sm ${view === "grid" ? "is-on" : ""}`} onClick={() => setView("grid")}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.5" /><rect x="11" y="3" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.5" /><rect x="3" y="11" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.5" /><rect x="11" y="11" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>Tarjetas
         </button>
       </div>
 
@@ -133,17 +134,19 @@ export function AdminProducts({ items, collections, presets = [], emptyText }: {
         </ul>
       ) : (
         <div className="atable-wrap"><table className="atable">
-          <thead><tr><th className={b.sel}><Check checked={sel.all} indeterminate={sel.some} onChange={sel.toggleAll} label="Seleccionar todos los productos de esta página" /></th><th><span className="sr-only">Foto</span></th><th>Producto</th><th>SKU</th><th>Tipo</th><th className="num">Precio</th><th className="num">Stock</th><th>Estado</th></tr></thead>
+          <thead><tr><th className={b.sel}><Check checked={sel.all} indeterminate={sel.some} onChange={sel.toggleAll} label="Seleccionar todos los productos de esta página" /></th><th><span className="sr-only">Foto</span></th><th>Producto</th><th>Estado</th><th className="num">Inventario</th><th className="num">Precio</th><th>Tipo</th><th>Colección</th><th>SKU</th></tr></thead>
           <tbody>
             {items.map((p) => (
               <tr key={p.id} className={`${p.stock <= 2 ? "is-low" : ""} ${sel.selected.has(p.id) ? b.isSel : ""}`}>
                 <td className={b.sel}><Check checked={sel.selected.has(p.id)} onChange={() => sel.toggle(p.id)} label={`Seleccionar ${p.name}`} /></td>
                 <td className="atable__img">{p.image_url ? <Image src={p.image_url} alt="" width={48} height={48} /> : <span className="atable__ph" aria-hidden="true" />}</td>
                 <td><a href={`/admin/productos/${p.id}`} className="link-underline">{p.name}</a><br /><small>{[p.color_label, p.options[0]?.name].filter(Boolean).join(" · ")}</small></td>
-                <td className="nowrap">{p.sku}</td><td>{KIND[p.kind] ?? p.kind}</td>
-                <td className="num">{formatCLP(p.price_clp)}{p.compare_price_clp ? <><br /><s className="atable__was">{formatCLP(p.compare_price_clp)}</s></> : null}</td>
-                <td className="num"><StockInline id={p.id} stock={p.stock} /></td>
                 <td><Status p={p} /></td>
+                <td className="num"><StockInline id={p.id} stock={p.stock} /></td>
+                <td className="num">{formatCLP(p.price_clp)}{p.compare_price_clp ? <><br /><s className="atable__was">{formatCLP(p.compare_price_clp)}</s></> : null}</td>
+                <td>{KIND[p.kind] ?? p.kind}</td>
+                <td>{p.collection_ids.map((c) => colName.get(c)).filter(Boolean)[0] ?? <span className="muted">—</span>}</td>
+                <td className="nowrap">{p.sku}</td>
               </tr>
             ))}
           </tbody>

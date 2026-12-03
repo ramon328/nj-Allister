@@ -8,7 +8,6 @@ export const NAV: NavItem[] = [
   { label: "Inicio", href: "/admin", icon: "home", match: [] },
   {
     label: "Pedidos", href: "/admin/pedidos", icon: "orders", match: ["/admin/pedidos"], badge: "toFulfil",
-    children: [{ label: "Pagos", href: "/admin/pagos", match: ["/admin/pagos", "/admin/mercadopago"] }],
   },
   {
     label: "Productos", href: "/admin/productos", icon: "products", match: ["/admin/productos"],
@@ -25,7 +24,6 @@ export const NAV: NavItem[] = [
       { label: "Calendario", href: "/admin/canales/calendario", match: ["/admin/canales/calendario"] },
       { label: "Contenido social", href: "/admin/canales/social", match: ["/admin/canales/social"] },
       { label: "Seguimiento", href: "/admin/canales#seguimiento", match: [] },
-      { label: "Correo", href: "/admin/correo", match: ["/admin/correo"] },
     ],
   },
   { label: "Descuentos", href: "/admin/descuentos", icon: "discounts", match: ["/admin/descuentos"] },
@@ -53,13 +51,27 @@ export const NAV_CHANNELS: NavItem[] = [
   { label: "TikTok", href: "/admin/canales/tiktok", icon: "tiktok", match: ["/admin/canales/tiktok"] },
 ];
 
-export const NAV_FOOT: NavItem = { label: "Configuración", href: "/admin/configuracion", icon: "settings", match: ["/admin/configuracion"] };
+export const NAV_FOOT: NavItem = { label: "Configuración", href: "/admin/configuracion", icon: "settings", match: [] };
+
+/** Al entrar a Configuración el menú lateral cambia a esta lista, como en Shopify. */
+export const NAV_SETTINGS: NavItem[] = [
+  { label: "General", href: "/admin/configuracion", icon: "settings", match: ["/admin/configuracion"] },
+  { label: "Pagos", href: "/admin/pagos", icon: "card", match: ["/admin/pagos", "/admin/mercadopago"] },
+  { label: "Notificaciones", href: "/admin/correo", icon: "mail", match: ["/admin/correo"] },
+  { label: "Detalles de la tienda", href: "/admin/contenido?tab=marca", icon: "store", match: [] },
+];
+
+/** ¿La ruta es una pantalla de Configuración? */
+export function isSettingsPath(path: string): boolean {
+  const leaf = currentLeaf(path);
+  return leaf !== null && NAV_SETTINGS.includes(leaf as NavItem);
+}
 
 /** El ítem más específico que coincide con la ruta (prefijo por segmento). "/admin" solo exacto. */
 export function currentLeaf(path: string): NavLeaf | null {
   if (path === "/admin") return NAV[0];
   let best: { leaf: NavLeaf; len: number } | null = null;
-  const all: NavLeaf[] = [...NAV, ...NAV_CHANNELS, NAV_FOOT].flatMap((i) => [i, ...(i.children ?? [])]);
+  const all: NavLeaf[] = [...NAV, ...NAV_CHANNELS, ...NAV_SETTINGS].flatMap((i) => [i, ...(i.children ?? [])]);
   for (const leaf of all) {
     for (const m of leaf.match) {
       if ((path === m || path.startsWith(`${m}/`)) && (!best || m.length > best.len)) best = { leaf, len: m.length };

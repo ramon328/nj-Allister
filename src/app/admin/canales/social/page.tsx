@@ -21,7 +21,7 @@ export default async function SocialPage() {
     <div className="stack">
       <PageHeader
         title="Contenido social"
-        back={{ href: "/admin/canales", label: "Marketing" }}
+        back={{ href: "/admin/canales", label: "Crecimiento" }}
         subtitle="Reels, posts y anuncios con el lente que aparece. Se muestran en la ficha del producto (“Visto en Instagram”) y en la sección de reels de la portada."
       />
       {posts ? <AdminSocial posts={posts} meta={meta} /> : <Banner tone="error">No se pudo cargar el contenido social. Recarga la página en un momento.</Banner>}

@@ -14,7 +14,7 @@ import { CopyField, DisconnectGoogleButton, MailProviderForm, MailSenderForm, Ma
 import { klaviyoConfig } from "@/lib/klaviyo";
 import type { MailLogStatus } from "@/lib/supabase/database.types";
 
-export const metadata = { title: "Correo · Admin" };
+export const metadata = { title: "Notificaciones · Admin" };
 
 const ERRORS: Record<string, string> = {
   config: "Faltan las credenciales de Google (GOOGLE_OAUTH_CLIENT_ID y GOOGLE_OAUTH_CLIENT_SECRET). Sigue los pasos de abajo.",
@@ -69,7 +69,7 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
   return (
     <div className="stack mail">
       <div>
-        <h1 className="h2">Correo</h1>
+        <h1 className="h2">Notificaciones</h1>
         <p className="muted">Conecta la casilla de Google Workspace de la tienda para enviar los correos de cada pedido desde tu propio dominio, y ajusta qué se envía y con qué texto.</p>
       </div>
 

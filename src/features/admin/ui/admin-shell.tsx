@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { signOut } from "@/features/auth/actions";
 import type { AppRole } from "@/lib/supabase/database.types";
 import { Icon } from "./icons";
-import { NAV, NAV_CHANNELS, NAV_FOOT, currentLeaf, type NavItem, type NavLeaf } from "./nav-config";
+import { NAV, NAV_CHANNELS, NAV_FOOT, NAV_SETTINGS, currentLeaf, isSettingsPath, type NavItem, type NavLeaf } from "./nav-config";
 import { CommandPalette } from "./command-palette";
 import { Toaster } from "./toast";
 import s from "./shell.module.css";
@@ -79,6 +79,18 @@ export function AdminShell({ role, email, counts, children }: { role: AppRole; e
           <span className={s.searchLabel}>Buscar</span>
           <kbd className={s.kbdTop}>⌘K</kbd>
         </button>
+        {isSettingsPath(path) ? (
+          <nav aria-label="Administración" className={s.nav}>
+            <a href="/admin" className={s.settingsBack}>
+              <Icon name="arrow-left" />
+              <span>Volver al panel</span>
+            </a>
+            <p className={s.settingsTitle}>Configuración</p>
+            <ul>
+              {NAV_SETTINGS.map((item) => <NavEntry key={item.label} item={item} path={path} counts={counts} />)}
+            </ul>
+          </nav>
+        ) : (
         <nav aria-label="Administración" className={s.nav}>
           <ul>
             {NAV.map((item) => <NavEntry key={item.label} item={item} path={path} counts={counts} />)}
@@ -91,6 +103,7 @@ export function AdminShell({ role, email, counts, children }: { role: AppRole; e
             <NavEntry item={NAV_FOOT} path={path} counts={counts} />
           </ul>
         </nav>
+        )}
         <div className={s.account}>
           <UserMenu email={email} role={role} />
           <Bell counts={counts} />

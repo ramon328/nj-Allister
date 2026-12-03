@@ -11,11 +11,6 @@ export default async function SettingsPage() {
       <PageHeader
         title="Configuración"
         subtitle="Despacho, envío gratis, WhatsApp y barra de anuncios de la tienda."
-        more={[
-          { label: "Preferencias: marca, contacto y SEO", href: "/admin/contenido?tab=marca", icon: "store" },
-          { label: "Correo de la tienda", href: "/admin/correo", icon: "mail" },
-          { label: "Pagos con Flow", href: "/admin/pagos", icon: "card" },
-        ]}
       />
       <SettingsForm s={s} />
     </>

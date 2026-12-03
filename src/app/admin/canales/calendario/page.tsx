@@ -36,7 +36,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     <div className="stack">
       <PageHeader
         title="Calendario"
-        back={{ href: "/admin/canales", label: "Marketing" }}
+        back={{ href: "/admin/canales", label: "Crecimiento" }}
         subtitle="Planifica los posts de Instagram: sube las fotos o el video, escribe el texto y elige el día. A la hora programada se publican solos."
       />
       {data ? (
