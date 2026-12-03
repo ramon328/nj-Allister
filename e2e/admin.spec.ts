@@ -45,6 +45,7 @@ test.describe("Panel de administración", () => {
     await page.goto("/admin");
     await (await adminNav(page)).getByRole("link", { name: "Productos", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/productos$/);
+    await page.waitForLoadState("networkidle"); // en móvil, el cajón se cierra al terminar la navegación
     // La sección activa despliega sus subítems (Colecciones, Inventario, Importar).
     const nav = await adminNav(page);
     await expect(nav.getByRole("link", { name: "Colecciones", exact: true })).toBeVisible();
@@ -180,6 +181,7 @@ test.describe("Panel de administración", () => {
     await expect(page.getByRole("switch")).toBeVisible();
     // La barra "Cambios sin guardar" aparece al editar y desaparece al descartar (no se guarda nada).
     await expect(page.getByRole("region", { name: "Guardar cambios" })).toHaveCount(0);
+    await page.waitForLoadState("networkidle"); // el formulario debe estar hidratado para detectar el cambio
     await page.getByLabel("Precio (CLP)").fill("1");
     await expect(page.getByRole("region", { name: "Guardar cambios" })).toBeVisible();
     await page.getByRole("button", { name: "Descartar" }).click();
