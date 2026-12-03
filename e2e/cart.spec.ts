@@ -61,14 +61,22 @@ test.describe("Carrito", () => {
 
   test("/carrito suma bien y avisa cuánto falta para el envío gratis", async ({ page }) => {
     await addToCartFromProduct(page, product.slug);
-    const perk = (await page.locator(".product__perks").getByText(/Envío gratis desde/).textContent()) ?? "";
-    const freeMin = parseCLP(perk);
-    expect(freeMin).toBeGreaterThan(0);
+    // La tienda puede tener envío gratis desde un mínimo o "a todo Chile" (mínimo 0).
+    const perks = page.locator(".product__perks");
+    const freeEverywhere = (await perks.getByText(/Envío gratis a todo Chile/).count()) > 0;
+    const freeMin = freeEverywhere ? 0 : parseCLP((await perks.getByText(/Envío gratis desde/).textContent()) ?? "");
+    if (!freeEverywhere) expect(freeMin).toBeGreaterThan(0);
 
     await gotoApp(page, "/carrito");
     const aside = page.locator(".cartpage__aside");
     const subtotal = parseCLP(await total(aside, /Subtotal/));
     expect(subtotal).toBe(product.price);
+    if (freeEverywhere) {
+      // Sin mínimo: despacho gratis desde la primera unidad y sin aviso de "te faltan".
+      await expect.poll(() => total(aside, /Despacho/)).toBe("Gratis");
+      await expect(aside.getByText(/para el envío gratis/)).toHaveCount(0);
+      return;
+    }
     if (subtotal < freeMin) {
       const ship = parseCLP(await total(aside, /Despacho/));
       expect(ship).toBeGreaterThan(0);
@@ -76,15 +84,20 @@ test.describe("Carrito", () => {
       await expect(aside.getByText(/Te faltan .* para el envío gratis\./)).toContainText((freeMin - subtotal).toLocaleString("es-CL"));
     }
 
-    // Subir unidades hasta pasar el mínimo: despacho gratis y sin aviso.
-    const needed = Math.min(20, Math.ceil(freeMin / product.price));
+    // Subir unidades hasta pasar el mínimo: despacho gratis y sin aviso. Con una promoción
+    // automática vigente (p. ej. 2x1) el mínimo se mide sobre el subtotal ya rebajado, así que
+    // se suben el doble de unidades y se lee el descuento de la fila "… aplicado".
+    const needed = Math.min(20, Math.ceil(freeMin / product.price) * 2);
     const plus = page.getByRole("button", { name: "Agregar una unidad" });
     for (let n = 1; n < needed; n++) await plus.click();
     await expect(page.getByRole("group", { name: /^Cantidad de / }).locator("span")).toHaveText(String(needed));
-    if (product.price * needed >= freeMin) {
+    expect(parseCLP(await total(aside, /Subtotal/))).toBe(product.price * needed);
+    const promoRow = aside.locator(".totals__promo dd");
+    const promo = (await promoRow.count()) ? parseCLP((await promoRow.textContent()) ?? "") : 0;
+    if (product.price * needed - promo >= freeMin) {
       await expect.poll(() => total(aside, /Despacho/)).toBe("Gratis");
       await expect(aside.getByText(/para el envío gratis/)).toHaveCount(0);
-      expect(parseCLP(await total(aside, /Total/))).toBe(product.price * needed);
+      expect(parseCLP(await total(aside, /Total/))).toBe(product.price * needed - promo);
     }
   });
 });

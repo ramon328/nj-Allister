@@ -1,5 +1,5 @@
 import { publicEnv } from "@/lib/env";
-import { formatCLP } from "@/lib/format";
+import { freeShippingLabel } from "@/lib/format";
 import type { ProductRow, ShopSettingsRow } from "@/lib/supabase/database.types";
 import type { SiteSettings } from "@/features/cms/schemas";
 import type { JsonLdObject } from "./json-ld";
@@ -97,7 +97,7 @@ const priceValidUntil = () => new Date(Date.now() + 30 * 86_400_000).toISOString
 export function productLd(p: ProductRow, images: string[], settings: Settings, site: SiteSettings): JsonLdObject {
   const url = absUrl(`/lentes/${p.slug}`);
   const onSale = p.compare_price_clp !== null && p.compare_price_clp > p.price_clp;
-  const description = plainText(p.description) || `${KIND_LABEL[p.kind]} ${p.name}. Envío a todo Chile, gratis desde ${formatCLP(settings.free_shipping_min_clp)}.`;
+  const description = plainText(p.description) || `${KIND_LABEL[p.kind]} ${p.name}. ${freeShippingLabel(settings.free_shipping_min_clp)}.`;
   return {
     "@context": "https://schema.org",
     "@type": "Product",

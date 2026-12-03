@@ -1,6 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { cachedAdInsights, cachedIgOverview, getMetaConnection, metaErrorMessage, storeRevenue } from "@/features/meta/server";
+import { adminSocialPosts, metaSocialStatus } from "@/features/social/server";
+import { headlineViews, rankFame, SOURCE_LABEL } from "@/features/social/shared";
 import { defineRead } from "./define";
 
 /** Meta (solo lectura). Publicar en Instagram o cambiar anuncios NO se hace desde el asistente. */
@@ -59,6 +61,46 @@ export const metaReadTools = [
             }
           : { error: ig.reason instanceof Error && !("code" in ig.reason) ? ig.reason.message : metaErrorMessage(ig.reason) };
       return { ...base, dias: d, anuncios, instagram_stats: instagram };
+    },
+  }),
+
+  defineRead({
+    name: "ver_contenido_social",
+    description:
+      "Contenido social (Marketing → Contenido social): reels, posts y anuncios con su video/foto, métricas (vistas, me gusta, comentarios, compartidos, guardados, inversión y ROAS de anuncios), productos vinculados (principal), si se muestra en la tienda, cuál es el más visto, y cuántos clics y agregados al carro generó cada reel en la tienda. Solo lectura.",
+    schema: z.object({
+      solo_visibles: z.boolean().optional().describe("true = solo los que se muestran en la tienda."),
+      limite: z.number().int().min(1).max(50).optional().describe("Por defecto 20."),
+    }),
+    run: async ({ solo_visibles, limite }) => {
+      const [posts, meta] = await Promise.all([adminSocialPosts(), metaSocialStatus()]);
+      const list = (solo_visibles ? posts.filter((p) => p.visible) : posts).slice(0, limite ?? 20);
+      const fame = rankFame(posts.filter((p) => p.visible).map((p) => ({ id: p.id, metrics: p.metrics, productIds: p.products.map((x) => x.id) })));
+      return {
+        meta_conectado: meta.connected,
+        nota: meta.connected ? "Se sincroniza solo cada día; lo nuevo entra oculto hasta vincular producto." : `Modo manual: ${meta.reason ?? ""}`,
+        total: posts.length,
+        en_tienda: posts.filter((p) => p.visible).length,
+        panel: "/admin/canales/social",
+        publicaciones: list.map((p) => ({
+          id: p.id,
+          origen: SOURCE_LABEL[p.source],
+          tipo: p.media_type,
+          fecha: p.posted_at,
+          enlace: p.permalink,
+          texto: p.caption.slice(0, 120),
+          en_tienda: p.visible,
+          destacado: p.featured,
+          mas_visto_de_la_tienda: fame.get(p.id)?.global ?? false,
+          distintivo: p.badge_text || "(automático)",
+          vistas: headlineViews(p.metrics) || null,
+          metricas: p.metrics,
+          clics_en_tienda: p.clicks,
+          agregados_al_carro: p.add_to_cart,
+          productos: p.products.map((x) => ({ nombre: x.name, sku: x.sku, principal: x.is_primary })),
+          sugeridos: p.suggestions.map((x) => x.name),
+        })),
+      };
     },
   }),
 ];

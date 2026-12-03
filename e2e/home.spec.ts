@@ -4,7 +4,10 @@ test.describe("Portada y navegación", () => {
   test("la portada muestra hero, colecciones y productos", async ({ page }) => {
     const res = await gotoApp(page, "/");
     expect(res?.status()).toBe(200);
-    await expect(page.getByRole("heading", { level: 1, name: /Mira el mundo\s*sin reflejos/ })).toBeVisible();
+    // El título del hero viene del CMS (carrusel o foto única): basta con que haya un h1 visible en el hero.
+    const h1 = page.locator("section#hero").getByRole("heading", { level: 1 });
+    await expect(h1).toBeVisible();
+    await expect(h1).not.toHaveText("");
 
     const colecciones = page.getByRole("region", { name: /Encuentra tus anteojos/ });
     await expect(colecciones).toBeVisible();

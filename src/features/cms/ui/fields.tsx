@@ -190,6 +190,14 @@ function FieldEditor({ field: f, value, onChange, errors, path, collections, idP
         />
       );
     }
+    case "group":
+      return (
+        <fieldset className="cms-fs">
+          <legend>{f.label}</legend>
+          {f.hint ? <p className="field-msg">{f.hint}</p> : null}
+          <ObjectEditor fields={f.fields} value={isObj(value) ? value : {}} onChange={onChange} errors={errors} path={path} collections={collections} idPrefix={idPrefix} />
+        </fieldset>
+      );
     case "list": {
       const items = Array.isArray(value) ? value : [];
       const move = (i: number, d: -1 | 1) => {

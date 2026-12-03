@@ -10,7 +10,8 @@ import { MAIL_TEMPLATE_INFO, MAIL_TEMPLATE_KEYS } from "@/features/mail/keys";
 import { getEncryptedRefreshToken, getMailSettings } from "@/features/mail/settings";
 import { activeTransportKind } from "@/features/mail/send";
 import { defaultTemplateCopy } from "@/features/mail/templates";
-import { CopyField, DisconnectGoogleButton, MailSenderForm, MailTemplateCard } from "@/features/mail/ui/mail-admin";
+import { CopyField, DisconnectGoogleButton, MailProviderForm, MailSenderForm, MailTemplateCard } from "@/features/mail/ui/mail-admin";
+import { klaviyoConfig } from "@/lib/klaviyo";
 import type { MailLogStatus } from "@/lib/supabase/database.types";
 
 export const metadata = { title: "Correo · Admin" };
@@ -134,6 +135,8 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
         ) : null}
       </section>
 
+      <MailProviderForm provider={settings.provider} klaviyoReady={Boolean(klaviyoConfig())} />
+
       <MailSenderForm fromName={settings.fromName} replyTo={settings.replyTo} notifyEmails={settings.notifyEmails} placeholderReply={settings.googleEmail ?? "contacto@allister-eyewear.com"} />
 
       <section className="stack mtpls" aria-labelledby="mtpls-title">
@@ -173,6 +176,7 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
                 <td>
                   <Badge tone={STATUS[l.status].tone}>{STATUS[l.status].label}</Badge>
                   {l.provider === "resend" ? <small className="mlog__via"> vía Resend</small> : null}
+                  {l.provider === "klaviyo" ? <small className="mlog__via"> vía Klaviyo</small> : null}
                   {l.error ? <small className="mlog__err">{l.error}</small> : null}
                 </td>
               </tr>

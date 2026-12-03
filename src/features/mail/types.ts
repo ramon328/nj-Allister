@@ -10,6 +10,9 @@ export type OrderMailKind =
   | "delivered" // entregado
   | "cancelled"; // cancelado
 
+/** Quién envía los correos al cliente (mail_settings.provider). */
+export type MailProvider = "gmail" | "klaviyo";
+
 /** Todo lo que se puede configurar como plantilla en el panel. */
 export type MailTemplateKey = OrderMailKind | "sale_notice";
 
@@ -29,6 +32,8 @@ export type MailItem = {
   unitPriceClp: number;
   /** URL absoluta https de la foto (o null). */
   imageUrl: string | null;
+  /** URL absoluta de la ficha del producto (Klaviyo; opcional). */
+  productUrl?: string | null;
 };
 
 export type OrderMailData = {
@@ -41,6 +46,8 @@ export type OrderMailData = {
   items: MailItem[];
   subtotalClp: number;
   discountClp: number;
+  /** Qué descuento se aplicó: "2x1 aplicado", "Código HOLA10"… (null = "Descuento"). */
+  discountLabel?: string | null;
   shippingClp: number;
   totalClp: number;
   address: MailAddress;

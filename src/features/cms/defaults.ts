@@ -19,7 +19,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   contact: {
     whatsapp: "56950006843",
     phone_display: "",
-    hours: "Lunes a sábado, 10:00 a 19:00",
+    hours: "",
     email: "contacto@allister-eyewear.com",
     email_note: "Respondemos dentro de 24 h hábiles",
     address: "Av. Sergio Viera de Mello 4524, Macul, Santiago",
@@ -45,7 +45,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     title_default: "Allister Eyewear — Anteojos de sol polarizados, filtro azul y lectura",
     title_template: "%s · Allister Eyewear",
     description:
-      "Allister Eyewear®. Anteojos de sol polarizados con protección UV400, ópticos con filtro azul y lectura magnéticos. Envío gratis sobre $39.900 a todo Chile. 3 años de garantía.",
+      "Allister Eyewear®. Anteojos de sol polarizados con protección UV400, ópticos con filtro azul y lectura magnéticos. Envío gratis a todo Chile. 3 años de garantía.",
     og_image: "/assets/web/og-image-1200x628.jpg",
   },
 };
@@ -106,13 +106,14 @@ export const DEFAULT_MENUS: Menus = {
 
 type SeedSection = { [K in SectionType]: { type: K; data: SectionDataMap[K] } }[SectionType];
 
+const NO_IMG = { src: "", alt: "", focal: "" };
 const ig = (n: string, alt: string) => ({ src: `/assets/web/ig-${n}.jpg`, alt, focal: "" });
 
 export const DEFAULT_SECTIONS: SeedSection[] = [
   {
     type: "hero",
     data: {
-      offer: "Envío gratis desde {envio_gratis_desde} · Protección UV 400",
+      offer: "Envío gratis a todo Chile · Protección UV 400",
       title: "Mira el mundo",
       title_em: "sin reflejos.",
       lead: "Anteojos de sol polarizados con protección UV400, ópticos con filtro azul y lectura magnéticos. Diseñados en Chile para el día a día.",
@@ -121,6 +122,8 @@ export const DEFAULT_SECTIONS: SeedSection[] = [
         { label: "Comprar anteojos de sol", href: "/coleccion?c=luxe", variant: "light", fallback_label: "" },
         { label: "Ofertas · {etiqueta_oferta}", href: "/coleccion?c=oferta", variant: "ghost-light", fallback_label: "Ver ofertas" },
       ],
+      image_mobile: NO_IMG,
+      slides: [],
     },
   },
   {
@@ -147,17 +150,20 @@ export const DEFAULT_SECTIONS: SeedSection[] = [
       title_em: "el sol de verdad.",
       text: "Sin reflejos en la ciudad, en el agua ni en el asfalto. Contraste real donde más importa.",
       cta: { label: "Ver anteojos de sol", href: "/coleccion?c=luxe" },
+      layout: "overlay",
+      image_mobile: NO_IMG,
+      side: { image: NO_IMG, title: "", title_em: "", text: "", cta_label: "", cta_href: "" },
     },
   },
   {
     type: "benefits",
     data: {
       items: [
-        { icon: "ship", title: "Envío a todo Chile", text: "Gratis en compras desde {envio_gratis_desde}.", href: "/envios" },
+        { icon: "ship", title: "Envío a todo Chile", text: "Gratis a todo Chile.", href: "/envios" },
         { icon: "pay", title: "Pago seguro", text: "Webpay, tarjetas y transferencia vía Flow.", href: "" },
         { icon: "guarantee", title: "{garantia_anos} años de garantía", text: "Por defectos de fabricación en marco y bisagras.", href: "/envios" },
         { icon: "uv", title: "Protección UV 400", text: "Bloqueo de rayos UVA y UVB en anteojos de sol.", href: "" },
-        { icon: "chat", title: "Te ayudamos", text: "WhatsApp y correo, lunes a sábado.", href: "/contacto" },
+        { icon: "chat", title: "Te ayudamos", text: "WhatsApp y correo.", href: "/contacto" },
       ],
     },
   },
@@ -243,10 +249,11 @@ export const DEFAULT_PAGE_SECTIONS: Record<"nosotros" | "envios" | "terminos" | 
         title_em: "y cambios.",
         body: [
           "## Despacho",
-          "Enviamos a todo Chile desde Santiago. El despacho cuesta {envio} y es **gratis en compras desde {envio_gratis_desde}**. El costo se muestra antes de pagar.",
-          "Los pedidos pagados antes de las {hora_corte} (días hábiles) se preparan el mismo día. Plazos estimados: Región Metropolitana {plazo_rm} días hábiles, regiones {plazo_regiones} días hábiles. Te avisamos por correo con el número de seguimiento cuando el pedido sale.",
+          "Enviamos a todo Chile desde Santiago. El despacho es **gratis a todo Chile**.",
+          "Los pedidos pagados antes de las {hora_corte} (días hábiles) se preparan el mismo día. Plazos estimados: Región Metropolitana {plazo_rm} días hábiles, regiones {plazo_regiones} días hábiles. Te avisamos por correo con el número de seguimiento cuando el pedido sale. Si el pedido no se puede entregar por una dirección incorrecta, destinatario ausente, rechazo del paquete o dirección en zona rural, vuelve a nuestra oficina para reprogramar el envío y el costo del reenvío corre por cuenta del cliente.",
           "## Cambios y devoluciones",
-          "Tienes {dias_cambio} días desde la recepción para cambios por talla, modelo o color, con el producto sin uso y en su estuche original. Si el producto llega con un defecto, lo cambiamos sin costo dentro de la garantía legal.",
+          "Para gestionar un cambio o una devolución escríbenos a {email} o por WhatsApp con tu número de pedido. Nuestro laboratorio revisa el producto para comprobar que volvió en las mismas condiciones en que se envió: no hacemos cambios ni devoluciones si los anteojos tienen signos de uso, rayas en los cristales o en el marco, u otros daños físicos. Los cambios están sujetos al stock disponible.",
+          "Si el producto que compraste tiene una falla, tienes {dias_cambio} días hábiles para enviarlo a nuestro laboratorio. Las devoluciones de dinero se hacen entre 48 horas y 3 días hábiles desde que recibimos el pedido. Los gastos de envío de cambios y devoluciones son de responsabilidad del cliente.",
           "## Garantía",
           "Todos los anteojos Allister tienen {garantia_anos} años de garantía por defectos de fabricación (marco y bisagras). No cubre rayas por uso, golpes ni pérdida.",
           "Para gestionar un cambio escríbenos por WhatsApp o a {email} con tu número de pedido.",
@@ -318,14 +325,14 @@ export const DEFAULT_FAQS: Array<Omit<Faq, "id" | "position">> = [
   {
     question: "¿Cuánto cuesta el envío y cuánto demora?",
     answer:
-      "Enviamos a todo Chile desde Santiago. El despacho cuesta {envio} y es gratis en compras desde {envio_gratis_desde}. Los pedidos pagados antes de las {hora_corte} (días hábiles) se preparan el mismo día: Región Metropolitana {plazo_rm} días hábiles, regiones {plazo_regiones} días hábiles. Te enviamos el número de seguimiento por correo. [Más sobre envíos](/envios).",
+      "Enviamos a todo Chile desde Santiago. El despacho es gratis a todo Chile. Los pedidos pagados antes de las {hora_corte} (días hábiles) se preparan el mismo día: Región Metropolitana {plazo_rm} días hábiles, regiones {plazo_regiones} días hábiles. Te enviamos el número de seguimiento por correo. [Más sobre envíos](/envios).",
     placements: ["home"],
     visible: true,
   },
   {
     question: "¿Puedo cambiar o devolver mis anteojos?",
     answer:
-      "Tienes {dias_cambio} días desde la recepción para cambios de modelo o color, con el producto sin uso y en su estuche original. Si llega con un defecto, lo cambiamos sin costo dentro de la garantía legal. [Ver términos](/terminos#cambios).",
+      "Sí, escríbenos a {email} o por WhatsApp con tu número de pedido. Revisamos el producto: no hay cambios ni devoluciones si tiene signos de uso, rayas u otros daños. Los cambios están sujetos a stock. Si tu producto tiene una falla, tienes {dias_cambio} días hábiles para enviarlo a nuestro laboratorio. Los gastos de envío de cambios y devoluciones son del cliente. [Más sobre cambios](/envios).",
     placements: ["home"],
     visible: true,
   },
@@ -349,7 +356,7 @@ export const DEFAULT_FAQS: Array<Omit<Faq, "id" | "position">> = [
   },
   {
     question: "¿Cómo los contacto?",
-    answer: "Por [WhatsApp al {whatsapp}]({whatsapp_url}) (lunes a sábado, 10:00 a 19:00) o a [{email}](mailto:{email}). Para un cambio, ten a mano tu número de pedido.",
+    answer: "Por [WhatsApp al {whatsapp}]({whatsapp_url}) o a [{email}](mailto:{email}). Para un cambio, ten a mano tu número de pedido.",
     placements: ["home"],
     visible: true,
   },

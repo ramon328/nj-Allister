@@ -4,6 +4,8 @@ import { getFaqs, getSiteSettings } from "@/features/cms/queries";
 import { baseVars, type TokenVars } from "@/features/cms/tokens";
 import type { ProductRowData, Section } from "@/features/cms/schemas";
 import type { HomeContext } from "./home";
+import { reelsForSection } from "@/features/social/queries";
+import type { Reel } from "@/features/social/shared";
 
 /* Datos que necesitan las secciones del CMS de cualquier página (portada, Nosotros, Envíos…):
    productos de cada fila, colecciones, preguntas y variables {así}. */
@@ -55,6 +57,13 @@ async function loadRows(sections: Section[], byDiscount: ProductCard[]): Promise
   return rows;
 }
 
+/** Reels de cada sección social_reels (una sola lectura cacheada para todas). */
+async function loadReels(sections: Section[]): Promise<Record<string, Reel[]>> {
+  const list = sections.filter((s): s is Extract<Section, { type: "social_reels" }> => s.type === "social_reels");
+  const pairs = await Promise.all(list.map(async (s) => [s.id, await reelsForSection(s.data.source, s.data.limit)] as const));
+  return Object.fromEntries(pairs);
+}
+
 /** Contexto para pintar `sections`. `extraVars` agrega variables propias de la página. */
 export async function loadPageContext(sections: Section[], extraVars: TokenVars = {}): Promise<HomeContext> {
   const faqSection = sections.find((s): s is Extract<Section, { type: "faq" }> => s.type === "faq");
@@ -67,7 +76,7 @@ export async function loadPageContext(sections: Section[], extraVars: TokenVars 
     // Una sola consulta: el total da el conteo del catálogo y el orden "oferta" las filas de ofertas.
     needsProducts ? listProducts({ sort: "oferta" }) : Promise.resolve({ items: [] as ProductCard[], total: 0 }),
   ]);
-  const rows = await loadRows(sections, byDiscount.items);
+  const [rows, reels] = await Promise.all([loadRows(sections, byDiscount.items), loadReels(sections)]);
   return {
     vars: {
       ...baseVars(site, { shipping: settings.shipping_clp, freeShippingMin: settings.free_shipping_min_clp }),
@@ -79,5 +88,6 @@ export async function loadPageContext(sections: Section[], extraVars: TokenVars 
     collections,
     rows,
     faqs,
+    reels,
   };
 }

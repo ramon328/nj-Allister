@@ -7,6 +7,7 @@ import type { OrderEventRow, OrderItemRow, OrderStatus, OrderView } from "@/lib/
 import { ORDER_STATUS_LABEL } from "../schemas";
 import { startGuestPayment } from "../payment-actions";
 import { cancelGuestOrder } from "../actions";
+import { discountLabel } from "@/features/promotions/labels";
 
 export function OrderStatusBadge({ status, processing }: { status: OrderStatus; processing?: boolean }) {
   if (status === "pending" && processing) return <Badge tone="info">Pago en revisión</Badge>;
@@ -24,14 +25,14 @@ export function OrderSummary({ order, items, events }: { order: OrderView; items
           {items.map((i) => (
             <li key={i.id}>
               <span className="summary__img">{i.image_url ? <Image src={i.image_url} alt="" width={80} height={80} /> : null}<b>{i.quantity}</b></span>
-              <span className="summary__name">{i.name}<small>{[i.sku, i.variant_label].filter(Boolean).join(" · ")}</small>{i.instructions ? <small className="summary__note">Instrucciones: {i.instructions}</small> : null}</span>
+              <span className="summary__name">{i.name}<small>{[i.sku, i.variant_label].filter(Boolean).join(" · ")}</small>{i.instructions ? <small className="summary__note">Instrucciones: {i.instructions}</small> : null}{i.promo_free_units > 0 ? <small className="free-tag">{i.promo_free_units > 1 || i.quantity > 1 ? `${i.promo_free_units} gratis` : "Gratis"}{order.promotion_label ? ` · ${order.promotion_label}` : ""}</small> : null}</span>
               <span className="summary__price">{formatCLP(i.unit_price_clp * i.quantity)}</span>
             </li>
           ))}
         </ul>
         <dl className="totals">
           <div><dt>Subtotal</dt><dd>{formatCLP(order.subtotal_clp)}</dd></div>
-          {order.discount_clp > 0 ? <div className="totals__off"><dt>Descuento {order.promo_code ? `(${order.promo_code})` : ""}</dt><dd>−{formatCLP(order.discount_clp)}</dd></div> : null}
+          {order.discount_clp > 0 ? <div className="totals__off"><dt>{discountLabel(order.promotion_label, order.promo_code) ?? "Descuento"}</dt><dd>−{formatCLP(order.discount_clp)}</dd></div> : null}
           <div><dt>Despacho</dt><dd>{order.shipping_clp > 0 ? formatCLP(order.shipping_clp) : "Gratis"}</dd></div>
           <div className="totals__total"><dt>Total</dt><dd>{formatCLP(order.total_clp)}</dd></div>
         </dl>

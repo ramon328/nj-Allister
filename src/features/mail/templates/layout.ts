@@ -187,7 +187,7 @@ const totalLine = (label: string, value: string, color: string = C.ink2) =>
 export function totals(data: OrderMailData): string {
   const rows = [
     totalLine("Subtotal", money(data.subtotalClp)),
-    data.discountClp > 0 ? totalLine("Descuento", `− ${money(data.discountClp)}`, C.accentInk) : "",
+    data.discountClp > 0 ? totalLine(data.discountLabel ? `Descuento · ${data.discountLabel}` : "Descuento", `− ${money(data.discountClp)}`, C.accentInk) : "",
     totalLine("Despacho", data.shippingClp > 0 ? money(data.shippingClp) : "Gratis", data.shippingClp > 0 ? C.ink2 : C.accentInk),
   ].join("");
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;">

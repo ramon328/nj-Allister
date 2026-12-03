@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Filters, buildHref } from "@/features/catalog/ui/filters";
 import { ProductCard } from "@/features/catalog/ui/product-card";
+import { productIdsWithReels } from "@/features/social/queries";
+import { SiteImg } from "@/features/site/components/site-img";
 import { PAGE_SIZE, getCollection, listCollections, listProducts, type CatalogFilters } from "@/features/catalog/queries";
 import { JsonLd } from "@/features/seo/json-ld";
 import { breadcrumbLd } from "@/features/seo/schema";
@@ -32,8 +34,8 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   let description = DEFAULT_DESCRIPTION;
   let canonical = "/coleccion";
   if (current?.active) {
-    title = current.name;
-    description = current.description ?? current.tagline ?? `${current.name}: anteojos Allister. ${DEFAULT_DESCRIPTION}`;
+    title = current.seo_title ?? current.name;
+    description = current.seo_description ?? current.description ?? current.tagline ?? `${current.name}: anteojos Allister. ${DEFAULT_DESCRIPTION}`;
     canonical = `/coleccion?c=${encodeURIComponent(current.slug)}`;
   } else if (!slug && isKind(kind)) {
     title = KIND_LABEL[kind];
@@ -41,10 +43,10 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     canonical = `/coleccion?tipo=${kind}`;
   }
   return {
-    title,
+    title: current?.active && current.seo_title ? { absolute: current.seo_title } : title,
     description,
     alternates: { canonical },
-    openGraph: { type: "website", locale: "es_CL", siteName: BRAND, url: canonical, title: `${title} · ${BRAND}`, description, images: [current?.image_url ?? DEFAULT_OG_IMAGE] },
+    openGraph: { type: "website", locale: "es_CL", siteName: BRAND, url: canonical, title: current?.seo_title ?? `${title} · ${BRAND}`, description, images: [current?.banner_url ?? current?.image_url ?? DEFAULT_OG_IMAGE] },
     ...(searching ? { robots: { index: false, follow: true } } : {}),
   };
 }
@@ -58,7 +60,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
     sort: (["nuevo", "precio-asc", "precio-desc", "oferta"].includes(one(sp.orden)) ? one(sp.orden) : undefined) as CatalogFilters["sort"],
     page: Math.max(1, Number(one(sp.p)) || 1),
   };
-  const [collections, { items, total }, current] = await Promise.all([listCollections(), listProducts(f), f.collection ? getCollection(f.collection) : Promise.resolve(null)]);
+  const [collections, { items, total }, current, withReels] = await Promise.all([listCollections(), listProducts(f), f.collection ? getCollection(f.collection) : Promise.resolve(null), productIdsWithReels()]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const crumbs = [{ name: "Inicio", path: "/" }, { name: "Catálogo", path: "/coleccion" }];
   if (current) crumbs.push({ name: current.name, path: `/coleccion?c=${encodeURIComponent(current.slug)}` });
@@ -71,8 +73,13 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
           <div className="section__head">
             <p className="eyebrow" data-reveal><span className="eyebrow__dot" />{current ? "Colección" : "Catálogo"}</p>
             <h1 className="h2" data-split>{current ? current.name : f.q ? <>Resultados para <em>“{f.q}”</em></> : <>Todos los <em>modelos.</em></>}</h1>
-            {current?.description ? <p className="section__sub" data-reveal>{current.description}</p> : null}
+            {current?.intro || current?.description ? <p className={`section__sub ${current.intro ? "section__sub--wide" : ""}`} data-reveal>{current.intro ?? current.description}</p> : null}
           </div>
+          {current?.banner_url ? (
+            <figure className="collection__banner" data-reveal>
+              <SiteImg src={current.banner_url} alt={`Colección ${current.name}`} sizes="(max-width: 1440px) 100vw, 1440px" width={1600} height={900} eager />
+            </figure>
+          ) : null}
           <Filters f={f} collections={collections} total={total} />
           {items.length === 0 ? (
             <div className="empty">
@@ -87,7 +94,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
             </div>
           ) : (
             <div className="pgrid">
-              {items.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} />)}
+              {items.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} reel={withReels.has(p.id)} />)}
             </div>
           )}
           {pages > 1 ? (

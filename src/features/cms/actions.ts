@@ -16,6 +16,7 @@ import {
   SECTION_LABEL,
   SECTION_TYPES,
   SETTINGS_GROUPS,
+  SOCIAL_REELS_TEMPLATE,
   faqSchema,
   issuesByPath,
   menuDataSchema,
@@ -106,18 +107,23 @@ async function bumpVersion(me: SessionProfile): Promise<number> {
   return version;
 }
 
-/** Guarda el borrador del contenido (no cambia lo publicado). Lo usa el autoguardado del editor. */
-export async function saveSectionDraft(id: string, data: unknown): Promise<CmsResult> {
+/**
+ * Guarda el borrador del contenido (no cambia lo publicado). Lo usa el autoguardado del editor.
+ * Con `type` (el editor ya lo sabe) se ahorra leer la fila: se valida con ese esquema y el UPDATE
+ * filtra también por tipo, así que un tipo equivocado no escribe nada.
+ */
+export async function saveSectionDraft(id: string, data: unknown, type?: string): Promise<CmsResult> {
   const me = await guard();
   if (!me) return fail(FORBIDDEN);
   if (!uuid.safeParse(id).success) return fail("Sección inválida.");
-  const row = await loadSection(id);
-  if (!row || !isSectionType(row.type)) return fail("La sección ya no existe.");
-  const parsed = parseSectionData(row.type, data);
+  const sectionType = type !== undefined ? type : (await loadSection(id))?.type;
+  if (!sectionType || !isSectionType(sectionType)) return fail("La sección ya no existe.");
+  const parsed = parseSectionData(sectionType, data);
   if (!parsed.success) return fail("Revisa los campos marcados.", issuesByPath(parsed.error));
   const supabase = await createClient();
-  const { error } = await supabase.from("site_sections").update({ draft: parsed.data as Json, updated_by: me.id }).eq("id", id);
+  const { data: rows, error } = await supabase.from("site_sections").update({ draft: parsed.data as Json, updated_by: me.id }).eq("id", id).eq("type", sectionType).select("id");
   if (error) return dbError(error);
+  if (!rows.length) return fail("La sección ya no existe.");
   return ok("Borrador guardado. Aún no se ve en la tienda.");
 }
 
@@ -237,6 +243,7 @@ export async function reorderSections(ids: string[]): Promise<CmsResult> {
 
 function templateFor(type: SectionType, page: string): Json {
   if (type === "prose") return (fallbackSections(page).find((s) => s.type === "prose")?.data ?? { eyebrow: "", title: "Título", title_em: "", body: "Escribe aquí el texto.\n\n## Un subtítulo\n\nMás texto.", image: { src: "", alt: "", focal: "" } }) as Json;
+  if (type === "social_reels") return { ...SOCIAL_REELS_TEMPLATE } as Json;
   if (type === "product_row") return { ...(DEFAULT_SECTIONS.find((s) => s.type === "product_row" && s.data.source === "ofertas")?.data ?? {}), anchor: "" } as Json;
   const seeded = DEFAULT_SECTIONS.find((s) => s.type === type);
   if (seeded) return seeded.data as Json;

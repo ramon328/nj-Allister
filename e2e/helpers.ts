@@ -80,6 +80,18 @@ export async function gotoApp(page: Page, url: string) {
 
 export const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 900;
 
+/* ------------------------------- Panel ------------------------------- */
+
+/** Menú lateral del panel. En móvil vive en un cajón: se abre primero con "Abrir menú". */
+export async function adminNav(page: Page): Promise<Locator> {
+  if (isMobile(page)) {
+    await page.getByRole("button", { name: "Abrir menú" }).click();
+  }
+  const nav = page.getByRole("navigation", { name: "Administración" });
+  await expect(nav).toBeVisible();
+  return nav;
+}
+
 /* ------------------------------ Catálogo ------------------------------ */
 
 export const parseCLP = (s: string) => Number(s.replace(/[^\d]/g, ""));

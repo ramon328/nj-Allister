@@ -11,6 +11,10 @@ export type TrackItem = {
   /** Precio unitario en CLP (entero). */
   price: number;
   quantity: number;
+  /** Opcionales, solo para Klaviyo (URL relativa o absoluta, foto y categoría). */
+  url?: string;
+  image?: string | null;
+  category?: string;
 };
 
 export type TrackPayload = {
@@ -21,6 +25,8 @@ export type TrackPayload = {
   /** Deduplicación navegador ↔ servidor (mismo id en el pixel y en la API). */
   eventId?: string;
   orderId?: string;
+  /** Origen del evento (p. ej. "reel": agregado desde un reel de Instagram). */
+  contentCategory?: string;
 };
 
 /** Id del catálogo para un producto: el feed usa `sku || id`, los eventos deben coincidir. */
@@ -41,6 +47,7 @@ export type MetaCustomData = {
   currency: string;
   num_items: number;
   content_name?: string;
+  content_category?: string;
   order_id?: string;
 };
 
@@ -55,6 +62,7 @@ export function toMetaCustomData(p: TrackPayload): MetaCustomData {
   };
   if (p.items.length === 1 && p.items[0].name) out.content_name = p.items[0].name;
   if (p.orderId) out.order_id = p.orderId;
+  if (p.contentCategory) out.content_category = p.contentCategory;
   return out;
 }
 
@@ -101,6 +109,7 @@ export type Ga4Params = {
   value: number;
   items: { item_id: string; item_name?: string; price: number; quantity: number }[];
   transaction_id?: string;
+  item_list_name?: string;
 };
 
 export function toGa4Params(p: TrackPayload): Ga4Params {
@@ -110,5 +119,80 @@ export function toGa4Params(p: TrackPayload): Ga4Params {
     items: p.items.map((i) => ({ item_id: i.id, ...(i.name ? { item_name: i.name } : {}), price: i.price, quantity: i.quantity })),
   };
   if (p.orderId) out.transaction_id = p.orderId;
+  if (p.contentCategory) out.item_list_name = p.contentCategory;
   return out;
+}
+
+/* -------------------------------- Klaviyo ------------------------------- */
+
+/** Nombres estándar de Klaviyo (los que usan sus flujos prearmados). Purchase lo manda el servidor ("Placed Order"). */
+export const KLAVIYO_EVENT: Partial<Record<TrackEvent, string>> = {
+  ViewContent: "Viewed Product",
+  AddToCart: "Added to Cart",
+};
+
+type KlaviyoValue = string | number | null | string[] | KlaviyoItem[];
+type KlaviyoItem = { [key: string]: string | number | null | string[] };
+export type KlaviyoProps = { [key: string]: KlaviyoValue };
+/** Llamadas para `klaviyo.push([...])` / la cola `_klOnsite`. */
+export type KlaviyoCall = ["track", string, KlaviyoProps] | ["trackViewedItem", { [key: string]: string | number | null | string[] | { [key: string]: string | number } }];
+
+const KLAVIYO_BRAND = "Allister Eyewear";
+const abs = (url: string | null | undefined, origin: string): string | null => {
+  if (!url) return null;
+  if (/^https?:\/\//i.test(url)) return url;
+  return url.startsWith("/") ? `${origin}${url}` : null;
+};
+
+/** Traduce un evento del sitio a llamadas de klaviyo.js. Sin equivalente: []. */
+export function toKlaviyoCalls(event: TrackEvent, p: TrackPayload, origin: string): KlaviyoCall[] {
+  const name = KLAVIYO_EVENT[event];
+  const item = p.items[0];
+  if (!name || !item) return [];
+  const url = abs(item.url, origin);
+  const image = abs(item.image, origin);
+  const categories = item.category ? [item.category] : [];
+  if (event === "ViewContent") {
+    return [
+      ["track", name, { ProductName: item.name ?? null, ProductID: item.id, SKU: item.id, Categories: categories, ImageURL: image, URL: url, Brand: KLAVIYO_BRAND, Price: item.price }],
+      ["trackViewedItem", { Title: item.name ?? item.id, ItemId: item.id, Categories: categories, ImageUrl: image, Url: url, Metadata: { Brand: KLAVIYO_BRAND, Price: item.price } }],
+    ];
+  }
+  const items: KlaviyoItem[] = p.items.map((i) => ({
+    ProductID: i.id,
+    SKU: i.id,
+    ProductName: i.name ?? null,
+    Quantity: i.quantity,
+    ItemPrice: i.price,
+    RowTotal: i.price * i.quantity,
+    ProductURL: abs(i.url, origin),
+    ImageURL: abs(i.image, origin),
+    ProductCategories: i.category ? [i.category] : [],
+  }));
+  return [
+    [
+      "track",
+      name,
+      {
+        $value: p.value,
+        AddedItemProductName: item.name ?? null,
+        AddedItemProductID: item.id,
+        AddedItemSKU: item.id,
+        AddedItemCategories: categories,
+        AddedItemImageURL: image,
+        AddedItemURL: url,
+        AddedItemPrice: item.price,
+        AddedItemQuantity: item.quantity,
+        ItemNames: p.items.map((i) => i.name ?? i.id),
+        CheckoutURL: `${origin}/checkout`,
+        Items: items,
+      },
+    ],
+  ];
+}
+
+/** Site ID (clave pública) de Klaviyo válido o null. Seguro para insertar en la URL del script. */
+export function klaviyoSiteId(raw: string | null | undefined): string | null {
+  const v = raw?.trim();
+  return v && /^[A-Za-z0-9]{4,12}$/.test(v) ? v : null;
 }

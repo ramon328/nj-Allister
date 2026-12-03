@@ -14,7 +14,7 @@ export function renderSaleNotice(data: OrderMailData, brand: MailBrand, override
   const addr = addressLines(data.address);
   const shipping = data.shippingClp > 0 ? `Despacho ${money(data.shippingClp)}` : "Despacho gratis";
   const summary = [`${count} ${count === 1 ? "producto" : "productos"}`, shipping]
-    .concat(data.discountClp > 0 ? [`Descuento ${money(data.discountClp)}`] : [])
+    .concat(data.discountClp > 0 ? [`Descuento ${money(data.discountClp)}${data.discountLabel ? ` (${data.discountLabel})` : ""}`] : [])
     .join(" · ");
 
   const phoneDigits = data.customerPhone?.replace(/\D/g, "") ?? "";
@@ -94,7 +94,7 @@ ${col("Despacho a", addr.length ? addr.map(esc).join("<br>") : "Sin dirección (
     ),
     "",
     `Subtotal: ${money(data.subtotalClp)}`,
-    ...(data.discountClp > 0 ? [`Descuento: − ${money(data.discountClp)}`] : []),
+    ...(data.discountClp > 0 ? [`Descuento${data.discountLabel ? ` (${data.discountLabel})` : ""}: − ${money(data.discountClp)}`] : []),
     `Despacho: ${data.shippingClp > 0 ? money(data.shippingClp) : "Gratis"}`,
     "",
     "DESPACHO A",

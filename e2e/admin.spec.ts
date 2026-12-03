@@ -1,16 +1,19 @@
-import { test, expect, AUTH } from "./helpers";
+import { test, expect, AUTH, adminNav } from "./helpers";
 
 /**
  * Panel de administración: SOLO navegación y lectura. Nunca se envían formularios que
  * modifiquen productos, colecciones, descuentos, ajustes ni pedidos ajenos.
  */
 const ROUTES: Array<[string, string, RegExp]> = [
-  ["Resumen", "/admin", /^Resumen$/],
+  ["Inicio", "/admin", /^Inicio$/],
   ["Pedidos", "/admin/pedidos", /^Pedidos$/],
   ["Pagos", "/admin/pagos", /^Pagos · Flow$/],
   ["Productos", "/admin/productos", /^Productos$/],
+  ["Inventario", "/admin/productos/inventario", /^Inventario$/],
+  ["Clientes", "/admin/clientes", /^Clientes$/],
+  ["Informes y estadísticas", "/admin/analiticas", /^Analíticas$/],
   ["Colecciones", "/admin/colecciones", /^Colecciones$/],
-  ["Descuentos", "/admin/descuentos", /^Códigos de descuento$/],
+  ["Descuentos", "/admin/descuentos", /^Descuentos$/],
   ["Correo", "/admin/correo", /^Correo$/],
   ["Configuración", "/admin/configuracion", /^Configuración$/],
 ];
@@ -24,7 +27,8 @@ test.describe("Panel de administración", () => {
       expect(res?.status()).toBe(200);
       await expect(page).toHaveURL(new RegExp(`${url.replace(/[()]/g, "\\$&")}$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(h1);
-      await expect(page.getByRole("navigation", { name: "Administración" }).getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
+      const nav = await adminNav(page);
+      await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
     });
   }
 
@@ -32,46 +36,95 @@ test.describe("Panel de administración", () => {
     const res = await page.goto("/admin/mercadopago");
     expect(res?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Mercado Pago \(histórico\)$/);
-    await expect(page.getByRole("navigation", { name: "Administración" }).getByRole("link", { name: /Mercado Pago/ })).toHaveCount(0);
+    const nav = await adminNav(page);
+    await expect(nav.getByRole("link", { name: /Mercado Pago/ })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Pagos", exact: true })).toHaveAttribute("aria-current", "page");
   });
 
   test("el menú lateral navega entre secciones", async ({ page }) => {
     await page.goto("/admin");
-    await page.getByRole("navigation", { name: "Administración" }).getByRole("link", { name: "Productos", exact: true }).click();
+    await (await adminNav(page)).getByRole("link", { name: "Productos", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/productos$/);
-    await page.getByRole("navigation", { name: "Administración" }).getByRole("link", { name: "Pedidos", exact: true }).click();
+    // La sección activa despliega sus subítems (Colecciones, Inventario, Importar).
+    const nav = await adminNav(page);
+    await expect(nav.getByRole("link", { name: "Colecciones", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Inventario", exact: true })).toBeVisible();
+    await nav.getByRole("link", { name: "Pedidos", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/pedidos$/);
   });
 
-  test("pedidos: filtrar por estado y buscar", async ({ page }) => {
+  test("barra superior: Ver tienda, avisos y menú de usuario", async ({ page }) => {
+    await page.goto("/admin");
+    await expect(page.getByRole("link", { name: /Ver tienda/ }).first()).toHaveAttribute("href", "/");
+    await expect(page.getByRole("link", { name: /pedidos? (necesitan?|necesita) atención|Sin pedidos pendientes/ })).toHaveAttribute("href", "/admin/pedidos?vista=sin-preparar");
+    // En móvil la cuenta vive dentro del menú lateral (cajón), como en Shopify.
+    const burger = page.getByRole("button", { name: "Abrir menú" });
+    if (await burger.isVisible()) await burger.click();
+    await page.getByRole("button", { name: /^Cuenta: / }).click();
+    const menu = page.getByRole("menu", { name: "Cuenta" });
+    await expect(menu.getByRole("menuitem", { name: "Salir" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  });
+
+  test("inicio: lista de configuración con progreso y pendientes", async ({ page }) => {
+    await page.goto("/admin");
+    const setup = page.getByRole("region", { name: "Configura tu tienda" });
+    await expect(setup.getByRole("progressbar", { name: "Pasos completados" })).toBeVisible();
+    for (const t of ["Conectar Gmail de la tienda", "Conectar Meta (Facebook e Instagram)", "Conectar TikTok", "Verificar el dominio", "Instalar el Pixel"]) await expect(setup.getByText(t, { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Pendientes" })).toBeVisible();
+  });
+
+  test("pedidos: pestañas, filtro por estado y búsqueda", async ({ page }) => {
     await page.goto("/admin/pedidos");
-    await page.getByRole("navigation", { name: "Estado" }).getByRole("link", { name: "Cancelado" }).click();
-    await expect(page).toHaveURL(/estado=cancelled/);
-    const badges = await page.locator(".atable tbody td .tag").allTextContents();
-    for (const b of badges) expect(b).toBe("Cancelado");
+    const tabs = page.getByRole("navigation", { name: "Vistas de pedidos" });
+    for (const v of ["Todos", "Sin preparar", "Sin pagar", "Enviados"]) await expect(tabs.getByRole("link", { name: new RegExp(`^${v}`) })).toBeVisible();
+    await tabs.getByRole("link", { name: /^Sin pagar/ }).click();
+    await expect(page).toHaveURL(/vista=sin-pagar/);
+    for (const b of await page.locator('.atable tbody td[data-col="estado"] .tag').allTextContents()) expect(b).toBe("Esperando pago");
+
+    await page.goto("/admin/pedidos?estado=cancelled");
+    for (const b of await page.locator('.atable tbody td[data-col="estado"] .tag').allTextContents()) expect(b).toBe("Cancelado");
 
     await page.goto("/admin/pedidos");
-    const firstNumber = (await page.locator(".atable tbody tr td:first-child a").first().textContent())?.replace("#", "").trim();
+    const firstNumber = (await page.locator(".atable tbody tr td:nth-child(2) a").first().textContent())?.replace("#", "").trim();
     const search = page.getByRole("searchbox", { name: "Buscar pedidos por número, correo o nombre" });
     if (firstNumber) {
       await search.fill(firstNumber);
       await search.press("Enter");
       await expect(page).toHaveURL(new RegExp(`q=${firstNumber}`));
-      await expect(page.locator(".atable tbody tr td:first-child a", { hasText: `#${firstNumber}` })).toBeVisible();
+      await expect(page.locator(".atable tbody tr td:nth-child(2) a", { hasText: `#${firstNumber}` })).toBeVisible();
     }
     await page.getByRole("searchbox", { name: "Buscar pedidos por número, correo o nombre" }).fill("zz-sin-resultados-e2e");
     await page.getByRole("searchbox", { name: "Buscar pedidos por número, correo o nombre" }).press("Enter");
     await expect(page.getByText("No hay pedidos con estos filtros.")).toBeVisible();
   });
 
+  test("pedidos: seleccionar muestra la barra de acciones masivas (sin aplicar nada)", async ({ page }) => {
+    await page.goto("/admin/pedidos");
+    await page.getByRole("navigation", { name: "Vistas de pedidos" }).waitFor();
+    const box = page.getByRole("checkbox", { name: /^Seleccionar pedido #/ }).first();
+    test.skip((await box.count()) === 0, "No hay pedidos.");
+    await box.check();
+    const bar = page.getByRole("region", { name: "Acciones masivas" });
+    await expect(bar).toBeVisible();
+    await expect(bar.getByText("1 pedido seleccionado")).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Marcar como enviado" })).toBeVisible();
+    await box.uncheck();
+    await expect(bar).toHaveCount(0);
+  });
+
   test("pedidos: el detalle de un pedido carga (solo lectura)", async ({ page }) => {
     await page.goto("/admin/pedidos");
-    const link = page.locator(".atable tbody tr td:first-child a").first();
+    await page.getByRole("navigation", { name: "Vistas de pedidos" }).waitFor();
+    const link = page.locator(".atable tbody tr td:nth-child(2) a").first();
     test.skip((await link.count()) === 0, "No hay pedidos.");
     const number = (await link.textContent())?.trim() ?? "";
     await link.click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Pedido ${number}`);
-    await expect(page.getByRole("link", { name: "← Pedidos" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Volver a Pedidos" })).toBeVisible();
+    for (const t of ["Cliente", "Cronología", "Estado y notas internas"]) await expect(page.getByRole("heading", { level: 2, name: t, exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Imprimir albarán" })).toHaveAttribute("href", /\/albaran$/);
   });
 
   test("productos: filtrar por tipo y buscar por SKU (vista lista)", async ({ page }) => {
@@ -81,16 +134,16 @@ test.describe("Panel de administración", () => {
     await page.getByRole("navigation", { name: "Tipo" }).getByRole("link", { name: "Sol", exact: true }).click();
     await expect(page).toHaveURL(/tipo=sol/);
     await expect(page.locator(".atable tbody tr").first()).toBeVisible();
-    const kinds = await page.locator(".atable tbody tr td:nth-child(4)").allTextContents();
+    const kinds = await page.locator(".atable tbody tr td:nth-child(5)").allTextContents();
     expect(kinds.length).toBeGreaterThan(0);
     for (const k of kinds) expect(k).toBe("Sol");
 
-    const sku = ((await page.locator(".atable tbody tr td:nth-child(3)").first().textContent()) ?? "").trim();
+    const sku = ((await page.locator(".atable tbody tr td:nth-child(4)").first().textContent()) ?? "").trim();
     const search = page.getByRole("searchbox", { name: "Buscar por nombre o SKU" });
     await search.fill(sku);
     await search.press("Enter");
     await expect(page).toHaveURL(/q=/);
-    await expect(page.locator(".atable tbody tr td:nth-child(3)", { hasText: sku }).first()).toBeVisible();
+    await expect(page.locator(".atable tbody tr td:nth-child(4)", { hasText: sku }).first()).toBeVisible();
   });
 
   test("productos: la grilla de tarjetas es la vista por defecto y se recuerda lista/tarjetas", async ({ page }) => {

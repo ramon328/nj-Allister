@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ADMIN_PAGE_SIZE, adminListCollections, adminProductsPage, listOptionPresets, type AdminSort } from "@/features/catalog/queries";
 import { AdminProducts } from "@/features/catalog/ui/admin-products";
 import { PresetsPanel } from "@/features/catalog/ui/presets-panel";
-import { ArrowIcon } from "@/components/ui";
+import { PageHeader, btn } from "@/features/admin/ui/page";
+import { Icon } from "@/features/admin/ui/icons";
 
 type SP = Record<string, string | string[] | undefined>;
 const SORTS: Array<[AdminSort, string]> = [["recientes", "Recientes"], ["precio-asc", "Precio: menor"], ["precio-desc", "Precio: mayor"], ["stock-asc", "Stock: menor"], ["stock-desc", "Stock: mayor"], ["nombre", "Nombre"]];
@@ -27,7 +28,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   };
   return (
     <div className="stack">
-      <div className="order__head"><h1 className="h2">Productos</h1><div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}><Link href="/admin/productos/importar" className="btn btn--light"><span>Importar productos</span><i className="btn__icon"><ArrowIcon /></i></Link><Link href="/admin/productos/nuevo" className="btn btn--dark"><span>Nuevo producto</span><i className="btn__icon"><ArrowIcon /></i></Link></div></div>
+      <PageHeader
+        title="Productos"
+        secondary={<Link href="/admin/productos/importar" className={btn.secondary}>Importar productos</Link>}
+        more={[{ label: "Sincronizar con Shopify", href: "/admin/productos/shopify", icon: "spark" }, { label: "Inventario", href: "/admin/productos/inventario", icon: "box" }, { label: "Colecciones", href: "/admin/colecciones", icon: "products" }]}
+        primary={<Link href="/admin/productos/nuevo" className={btn.primary}><Icon name="plus" />Nuevo producto</Link>}
+      />
       <div className="filters__tools">
         <nav className="chips" aria-label="Tipo">
           {[["", "Todos"], ["sol", "Sol"], ["optico", "Ópticos"], ["lectura", "Lectura"]].map(([v, l]) => <a key={v} href={href({ tipo: v || undefined, p: undefined })} className={`chip chip--sm ${(kind ?? "") === v ? "is-on" : ""}`}>{l}</a>)}
@@ -44,7 +50,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <span className="filters__count">{total} {total === 1 ? "producto" : "productos"}</span>
       </div>
       <PresetsPanel presets={presets} collections={collections} />
-      <AdminProducts items={items} collections={collections} emptyText={q || kind || collection ? "No hay productos con estos filtros." : "Aún no hay productos."} />
+      <AdminProducts items={items} collections={collections} presets={presets} emptyText={q || kind || collection ? "No hay productos con estos filtros." : "Aún no hay productos."} />
       {pages > 1 ? (
         <nav className="apager" aria-label="Páginas">
           {page > 1 ? <a href={href({ p: String(page - 1) })} className="chip chip--sm">← Anterior</a> : <span />}

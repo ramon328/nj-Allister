@@ -1,11 +1,13 @@
 import { Badge, Banner } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/session";
 import { publicEnv } from "@/lib/env";
-import { adminLoadTracking, pixelEnvOverrides, serverApiStatus } from "@/features/channels/queries";
+import { adminLoadTracking, pixelEnvOverrides } from "@/features/channels/queries";
 import { ChannelsForm } from "@/features/channels/ui/channels-form";
 import { getMetaSummary, type MetaSummary } from "@/features/meta/server";
 import { getTikTokSummary, type TikTokSummary } from "@/features/tiktok/summary";
 import { int, Kpi, metaStyles as s, money, roas } from "@/features/meta/ui/meta-shell";
+import { klaviyoSiteId } from "@/lib/analytics/events";
+import { KlaviyoControls } from "@/features/klaviyo/ui/klaviyo-controls";
 
 export const metadata = { title: "Canales y seguimiento · Admin" };
 
@@ -19,7 +21,6 @@ const FEEDS = [
 export default async function ChannelsPage() {
   await requireAdmin();
   const { settings, loadError } = await adminLoadTracking();
-  const api = serverApiStatus();
   const env = pixelEnvOverrides();
   const site = publicEnv.siteUrl;
   const [meta, tiktok] = await Promise.all([getMetaSummary(), getTikTokSummary().catch((): TikTokSummary => ({ connected: false }))]);
@@ -33,6 +34,7 @@ export default async function ChannelsPage() {
       <section className={s.cards} aria-label="Canales">
         <MetaCard m={meta} />
         <TikTokCard t={tiktok} />
+        <KlaviyoCard />
       </section>
 
       <div>
@@ -44,15 +46,6 @@ export default async function ChannelsPage() {
       {env.meta || env.ga4 || env.tiktok ? (
         <Banner tone="info">Hay IDs fijados por variable de entorno en el servidor ({[env.meta && "Meta", env.ga4 && "GA4", env.tiktok && "TikTok"].filter(Boolean).join(", ")}): mandan sobre lo que guardes aquí.</Banner>
       ) : null}
-
-      <section className="stack" aria-labelledby="api-h">
-        <h2 className="h4" id="api-h">Envío desde el servidor (compras)</h2>
-        <p className="muted">Además del pixel, cada compra pagada se envía directo desde el servidor (no la bloquean los bloqueadores de anuncios ni iOS). Los tokens son secretos: se configuran como variables de entorno en Vercel, no aquí.</p>
-        <ul className="internal-notes">
-          <li>Meta Conversions API (<code>META_CAPI_TOKEN</code>): {api.metaCapi ? <Badge tone="ok">Configurado</Badge> : <Badge tone="warn">Falta</Badge>}</li>
-          <li>TikTok Events API (<code>TIKTOK_EVENTS_TOKEN</code>): {api.tiktokEvents ? <Badge tone="ok">Configurado</Badge> : <Badge tone="warn">Falta</Badge>}</li>
-        </ul>
-      </section>
 
       <ChannelsForm initial={settings} />
 
@@ -117,6 +110,33 @@ function TikTokCard({ t }: { t: TikTokSummary }) {
       <div>
         <a className="btn btn--dark" href="/admin/canales/tiktok"><span>{t.connected ? "Abrir TikTok" : "Conectar TikTok"}</span></a>
       </div>
+    </article>
+  );
+}
+
+/** Klaviyo (email marketing): estado de las variables y guía corta. Plantillas, campañas y flujos se arman en Klaviyo. */
+function KlaviyoCard() {
+  const hasKey = Boolean(process.env.KLAVIYO_PRIVATE_KEY?.trim());
+  const siteId = klaviyoSiteId(process.env.NEXT_PUBLIC_KLAVIYO_SITE_ID);
+  const listId = process.env.KLAVIYO_LIST_ID?.trim() || null;
+  const tone = hasKey && siteId ? "ok" : hasKey || siteId ? "warn" : null;
+  return (
+    <article className={s.channel} aria-labelledby="ch-klaviyo">
+      <div className={s.channelHead}>
+        <h2 className="h4" id="ch-klaviyo">Klaviyo · Email marketing</h2>
+        {tone === "ok" ? <Badge tone="ok">Conectado</Badge> : tone === "warn" ? <Badge tone="warn">Incompleto</Badge> : <Badge tone="warn">Sin configurar</Badge>}
+      </div>
+      <p className="muted">
+        Campañas, plantillas y flujos (carrito abandonado, bienvenida, post-compra) se arman en Klaviyo. La tienda le envía visitas a productos, agregados al carro y pedidos
+        (Started Checkout, Placed Order, Ordered Product, Fulfilled Order, Cancelled Order). Los correos de pedido siguen saliendo por Gmail.
+      </p>
+      <ul className="internal-notes">
+        <li><strong>Llave privada</strong> (<code>KLAVIYO_PRIVATE_KEY</code>): {hasKey ? "configurada" : "falta"}. Klaviyo → Settings → API keys → Create Private API Key, con acceso de escritura a Events, Profiles, Lists y Subscriptions (y lectura de Accounts para probar la conexión).</li>
+        <li><strong>Site ID / clave pública</strong> (<code>NEXT_PUBLIC_KLAVIYO_SITE_ID</code>): {siteId ? <code>{siteId}</code> : "falta"}. Está en Settings → API keys → Public API key (6 caracteres). Carga klaviyo.js para formularios y eventos del sitio.</li>
+        <li><strong>Lista del newsletter</strong> (<code>KLAVIYO_LIST_ID</code>, opcional): {listId ? <code>{listId}</code> : "sin definir"}. Audience → Lists & segments → la lista → Settings → List ID.</li>
+        <li>Las variables se cargan en Vercel (Settings → Environment Variables) y requieren un nuevo deploy.</li>
+      </ul>
+      {hasKey ? <KlaviyoControls /> : null}
     </article>
   );
 }

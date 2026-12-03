@@ -37,11 +37,17 @@ export const PAGE_SIZE = 24;
 export async function listProducts(f: CatalogFilters): Promise<{ items: ProductCard[]; total: number }> {
   const supabase = createPublicClient();
   let ids: string[] | null = null;
+  const positions = new Map<string, number>();
   if (f.collection) {
     const { data: col } = await supabase.from("collections").select("id").eq("slug", f.collection).maybeSingle();
     if (!col) return { items: [], total: 0 };
-    const { data: rows } = await supabase.from("product_collections").select("product_id").eq("collection_id", col.id);
+    const withPosition = await supabase.from("product_collections").select("product_id, position").eq("collection_id", col.id);
+    // Sin la migración 0018 la columna position no existe: se lista igual, sin orden manual.
+    const rows = withPosition.error
+      ? ((await supabase.from("product_collections").select("product_id").eq("collection_id", col.id)).data ?? []).map((r) => ({ ...r, position: null }))
+      : withPosition.data;
     ids = (rows ?? []).map((r) => r.product_id);
+    for (const r of rows ?? []) if (r.position !== null) positions.set(r.product_id, r.position);
     if (ids.length === 0) return { items: [], total: 0 };
   }
   let q = supabase.from("products").select(CARD_COLS, { count: "exact" }).eq("active", true);
@@ -50,13 +56,22 @@ export async function listProducts(f: CatalogFilters): Promise<{ items: ProductC
   if (f.q) q = q.or(`name.ilike.%${f.q.replace(/[%,()]/g, "")}%,sku.ilike.%${f.q.replace(/[%,()]/g, "")}%`);
   if (f.min) q = q.gte("price_clp", f.min);
   if (f.max) q = q.lte("price_clp", f.max);
+  const page = Math.max(1, f.page ?? 1);
+  // Colección con orden manual (0018) y sin orden elegido: el mismo orden que la tienda original,
+  // con los agotados al final. Se ordena aquí porque el orden vive en product_collections; una
+  // colección tiene a lo más unos cientos de modelos.
+  if (positions.size > 0 && !f.sort) {
+    const { data, count } = await q.order("id", { ascending: true });
+    const rank = (id: string) => positions.get(id) ?? Number.MAX_SAFE_INTEGER;
+    const sorted = (data ?? []).sort((a, b) => Number(b.stock > 0) - Number(a.stock > 0) || rank(a.id) - rank(b.id));
+    return { items: sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: count ?? sorted.length };
+  }
   if (f.sort === "precio-asc") q = q.order("price_clp", { ascending: true });
   else if (f.sort === "precio-desc") q = q.order("price_clp", { ascending: false });
   else if (f.sort === "oferta") q = q.order("compare_price_clp", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
   else q = q.order("stock", { ascending: false }).order("featured", { ascending: false }).order("created_at", { ascending: false });
   // Desempate único: sin él, productos con el mismo precio/fecha se repiten o se pierden entre páginas.
   q = q.order("id", { ascending: true });
-  const page = Math.max(1, f.page ?? 1);
   q = q.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   const { data, count } = await q;
   return { items: data ?? [], total: count ?? 0 };
@@ -178,4 +193,26 @@ export async function productLensInfo(p: Pick<ProductRow, "lens_info" | "option_
   if (!p.option_preset_id) return null;
   const presets = await listOptionPresets();
   return presets.find((x) => x.id === p.option_preset_id)?.lens_info ?? null;
+}
+
+/* ----- Inventario (/admin/productos/inventario) ----- */
+export type InventoryRow = Pick<ProductRow, "id" | "name" | "sku" | "stock" | "image_url" | "active" | "color_label" | "kind">;
+export type InventoryView = "todos" | "bajo" | "agotados";
+
+export async function adminInventoryPage(opts: { view: InventoryView; q?: string; page: number }): Promise<{ rows: InventoryRow[]; total: number; counts: Record<InventoryView, number> }> {
+  const supabase = await createClient();
+  let q = supabase.from("products").select("id, name, sku, stock, image_url, active, color_label, kind", { count: "exact" });
+  if (opts.view === "bajo") q = q.gt("stock", 0).lte("stock", 2);
+  if (opts.view === "agotados") q = q.lte("stock", 0);
+  if (opts.q) { const c = opts.q.replace(/[%,()\\]/g, ""); q = q.or(`name.ilike.%${c}%,sku.ilike.%${c}%`); }
+  const from = (Math.max(1, opts.page) - 1) * ADMIN_PAGE_SIZE;
+  const head = { count: "exact" as const, head: true };
+  const [{ data, count, error }, all, low, out] = await Promise.all([
+    q.order("stock", { ascending: true }).order("sku", { ascending: true }).range(from, from + ADMIN_PAGE_SIZE - 1),
+    supabase.from("products").select("id", head),
+    supabase.from("products").select("id", head).gt("stock", 0).lte("stock", 2),
+    supabase.from("products").select("id", head).lte("stock", 0),
+  ]);
+  if (error) throw new Error(error.message);
+  return { rows: data ?? [], total: count ?? 0, counts: { todos: all.count ?? 0, bajo: low.count ?? 0, agotados: out.count ?? 0 } };
 }

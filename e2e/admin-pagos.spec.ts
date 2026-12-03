@@ -1,4 +1,4 @@
-import { test, expect, AUTH } from "./helpers";
+import { test, expect, AUTH, adminNav } from "./helpers";
 
 /**
  * /admin/pagos (Pagos · Flow). Base REAL: solo lectura. Nunca se hace un reembolso;
@@ -11,7 +11,7 @@ test.describe("Pagos · Flow (admin)", () => {
     const res = await page.goto("/admin/pagos");
     expect(res?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pagos · Flow");
-    const nav = page.getByRole("navigation", { name: "Administración" });
+    const nav = await adminNav(page);
     await expect(nav.getByRole("link", { name: "Pagos", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("link", { name: /Mercado Pago/ })).toHaveCount(0);
   });

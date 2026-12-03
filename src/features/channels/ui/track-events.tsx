@@ -7,10 +7,10 @@ import { cartSubtotal, useCart } from "@/features/cart/store";
 /* Componentes sin UI que disparan un evento al montarse. Sin pixeles configurados no hacen nada visible. */
 
 /** Ficha de producto. */
-export function TrackViewContent({ productId, sku, name, price }: { productId: string; sku: string | null; name: string; price: number }) {
+export function TrackViewContent({ productId, sku, name, price, url, image, category }: { productId: string; sku: string | null; name: string; price: number; url?: string; image?: string | null; category?: string }) {
   useEffect(() => {
-    track("ViewContent", { items: [{ id: contentId(sku, productId), name, price, quantity: 1 }], value: price, currency: "CLP" });
-  }, [productId, sku, name, price]);
+    track("ViewContent", { items: [{ id: contentId(sku, productId), name, price, quantity: 1, url, image, category }], value: price, currency: "CLP" });
+  }, [productId, sku, name, price, url, image, category]);
   return null;
 }
 

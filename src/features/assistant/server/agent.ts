@@ -9,8 +9,9 @@ import { readTools } from "./tools-read";
 import { writeTools } from "./tools-write";
 import { cmsReadTools, cmsWriteTools } from "./tools-cms";
 import { metaReadTools } from "./tools-meta";
+import { calendarReadTools, calendarWriteTools } from "./tools-calendar";
 
-export const TOOLS: AnyTool[] = [...readTools, ...cmsReadTools, ...metaReadTools, ...writeTools, ...cmsWriteTools];
+export const TOOLS: AnyTool[] = [...readTools, ...cmsReadTools, ...metaReadTools, ...calendarReadTools, ...writeTools, ...cmsWriteTools, ...calendarWriteTools];
 const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
 export const findTool = (name: string): AnyTool | undefined => BY_NAME.get(name);
 const DEFINITIONS = toDefinitions(TOOLS);

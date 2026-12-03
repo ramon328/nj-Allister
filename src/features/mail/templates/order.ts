@@ -38,7 +38,7 @@ const CARE_TIPS = [
   "No los dejes al sol dentro del auto: el calor deforma el marco y daña los tratamientos.",
 ];
 
-function preheaderFor(kind: OrderMailKind, data: OrderMailData): string {
+export function preheaderFor(kind: OrderMailKind, data: OrderMailData): string {
   switch (kind) {
     case "received":
       return `Completa el pago de ${money(data.totalClp)} dentro de 48 horas para confirmar tu compra.`;
@@ -55,7 +55,7 @@ function preheaderFor(kind: OrderMailKind, data: OrderMailData): string {
   }
 }
 
-function paymentText(kind: OrderMailKind, data: OrderMailData): string {
+export function paymentText(kind: OrderMailKind, data: OrderMailData): string {
   if (kind === "received") return data.paymentLabel ? `${data.paymentLabel} · pendiente de pago` : "Pendiente de pago";
   if (kind === "cancelled") return data.paymentLabel ?? "Sin pago registrado";
   return data.paymentLabel ? `${data.paymentLabel} · pagado` : "Pagado";
@@ -63,7 +63,7 @@ function paymentText(kind: OrderMailKind, data: OrderMailData): string {
 
 type Cta = { href: string; label: string; textLabel: string };
 
-function ctaFor(kind: OrderMailKind, data: OrderMailData, brand: MailBrand): Cta {
+export function ctaFor(kind: OrderMailKind, data: OrderMailData, brand: MailBrand): Cta {
   switch (kind) {
     case "received":
       return { href: data.orderUrl, label: "Pagar ahora", textLabel: "Pagar ahora" };
@@ -153,7 +153,7 @@ function renderText(kind: OrderMailKind, data: OrderMailData, brand: MailBrand, 
     L.push(`- ${it.name}${meta} × ${it.quantity}: ${money(it.unitPriceClp * it.quantity)}`);
   }
   L.push("", `Subtotal: ${money(data.subtotalClp)}`);
-  if (data.discountClp > 0) L.push(`Descuento: − ${money(data.discountClp)}`);
+  if (data.discountClp > 0) L.push(`Descuento${data.discountLabel ? ` (${data.discountLabel})` : ""}: − ${money(data.discountClp)}`);
   L.push(`Despacho: ${data.shippingClp > 0 ? money(data.shippingClp) : "Gratis"}`, `Total: ${money(data.totalClp)}`, "");
   const addr = addressLines(data.address);
   L.push("DESPACHO A", data.customerName, ...(addr.length ? addr : ["Por coordinar contigo"]), "");

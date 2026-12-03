@@ -1,9 +1,9 @@
 "use client";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { Banner, Btn, Field, Input, Textarea } from "@/components/ui";
+import { Banner, Btn, Field, Input, Select, Textarea } from "@/components/ui";
 import { initialFormState, type FormState } from "@/lib/form-state";
-import { disconnectGoogle, previewMailTemplate, resetMailTemplate, saveMailSender, saveMailTemplate, sendMailTest, toggleMailTemplate } from "../actions";
-import type { MailTemplateKey, MailTemplateOverrides } from "../types";
+import { disconnectGoogle, previewMailTemplate, resetMailTemplate, saveMailProvider, saveMailSender, saveMailTemplate, sendMailTest, toggleMailTemplate } from "../actions";
+import type { MailProvider, MailTemplateKey, MailTemplateOverrides } from "../types";
 
 type Copy = { subject: string; heading: string; intro: string };
 
@@ -79,6 +79,43 @@ export function MailSenderForm({ fromName, replyTo, notifyEmails, placeholderRep
       </Field>
       {state.message ? <Banner tone={state.status === "success" ? "success" : "error"}>{state.message}</Banner> : null}
       <Btn type="submit" loading={pending}>Guardar remitente</Btn>
+    </form>
+  );
+}
+
+/* ---------- proveedor ---------- */
+
+export function MailProviderForm({ provider, klaviyoReady }: { provider: MailProvider; klaviyoReady: boolean }) {
+  const [state, action, pending] = useActionState(saveMailProvider, initialFormState);
+  const [value, setValue] = useState<MailProvider>(provider);
+  const fe = state.fieldErrors ?? {};
+  return (
+    <form action={action} className="aform" noValidate>
+      <div>
+        <h2 className="h4">Proveedor de envío</h2>
+        <p className="muted">Quién envía los correos de cada pedido al cliente. El aviso interno de venta siempre sale por Gmail.</p>
+      </div>
+      <Field label="Enviar correos con" name="provider" error={fe.provider}>
+        <Select name="provider" value={value} onChange={(e) => setValue(e.target.value === "klaviyo" ? "klaviyo" : "gmail")} error={fe.provider}>
+          <option value="gmail">Gmail (cuenta conectada)</option>
+          <option value="klaviyo">Klaviyo (Flows)</option>
+        </Select>
+      </Field>
+      {value === "gmail" ? (
+        <p className="muted">La tienda arma y envía cada correo desde la cuenta de Google conectada, con las plantillas de abajo.</p>
+      ) : (
+        <div className="stack">
+          <p className="muted">
+            La tienda registra en Klaviyo un evento por estado (“Allister Pedido Recibido”, “Allister Pago Confirmado”, “Allister Pedido Preparando”, “Allister Pedido Enviado”, “Allister Pedido Entregado”, “Allister Pedido Cancelado”) con todos los datos del pedido, y un Flow de Klaviyo envía el correo con su plantilla. Los textos de las plantillas de abajo (título e introducción) viajan en el evento.
+          </p>
+          <p className="muted">
+            Si Klaviyo no está configurado o rechaza el evento, el correo sale igual por Gmail. Antes de activarlo, crea plantillas y Flows con <code>npm run klaviyo:setup</code>, pon los Flows en vivo y pide a Klaviyo aprobar los mensajes como <strong>transaccionales</strong>: sin esa aprobación Klaviyo solo envía a quienes aceptaron recibir marketing, y el resto de los clientes no recibiría su correo.
+          </p>
+          {!klaviyoReady ? <Banner tone="warn">Falta <code>KLAVIYO_PRIVATE_KEY</code> en el servidor: mientras tanto todo sale por Gmail.</Banner> : null}
+        </div>
+      )}
+      {state.message ? <Banner tone={state.status === "success" ? "success" : "error"}>{state.message}</Banner> : null}
+      <Btn type="submit" loading={pending}>Guardar proveedor</Btn>
     </form>
   );
 }

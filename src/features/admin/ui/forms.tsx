@@ -2,6 +2,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { Badge, Banner, Btn, Field, Input, Select, Textarea } from "@/components/ui";
 import { initialFormState, type FormState } from "@/lib/form-state";
+import { SaveBar, useSaveForm } from "./save-bar";
 import { formatCLP } from "@/lib/format";
 import type { CollectionRow, OrderView, PromoCodeRow, ShopSettingsRow } from "@/lib/supabase/database.types";
 import { deletePromo, saveCollection, savePromo, saveSettings, setProductStock } from "@/features/catalog/actions";
@@ -40,12 +41,13 @@ export function AdminOrderForm({ order, superadmin }: { order: OrderView; supera
 }
 
 export function CollectionForm({ c }: { c?: CollectionRow }) {
-  const [state, action, pending] = useActionState(saveCollection, initialFormState);
+  const { formRef, state, action, pending, dirty, onChange, discard } = useSaveForm(saveCollection, initialFormState);
   const fe = state.fieldErrors ?? {};
+  const formId = `col-form-${c?.id ?? "nueva"}`;
   // Varias colecciones se editan en la misma página: ids únicos para que cada label apunte a su input.
   const id = (field: string) => `col-${c?.id ?? "nueva"}-${field}`;
   return (
-    <form action={action} className="aform" noValidate>
+    <form action={action} className="aform" noValidate id={formId} ref={formRef} onChange={onChange}>
       {c ? <input type="hidden" name="id" value={c.id} /> : null}
       <div className="aform__grid">
         <Field label="Nombre" name={id("name")} error={fe.name}><Input id={id("name")} name="name" defaultValue={c?.name ?? ""} required error={fe.name} /></Field>
@@ -55,33 +57,39 @@ export function CollectionForm({ c }: { c?: CollectionRow }) {
         <Field label="Imagen (URL)" name={id("image_url")} error={fe.image_url}><Input id={id("image_url")} name="image_url" defaultValue={c?.image_url ?? ""} error={fe.image_url} /></Field>
         <Field label="Orden" name={id("sort")} error={fe.sort}><Input id={id("sort")} name="sort" type="number" defaultValue={c?.sort ?? 0} error={fe.sort} /></Field>
       </div>
-      <Field label="Descripción" name={id("description")} error={fe.description}><Textarea id={id("description")} name="description" rows={3} defaultValue={c?.description ?? ""} error={fe.description} /></Field>
-      <label className="check"><input type="checkbox" name="active" defaultChecked={c?.active ?? true} /> <span>Visible</span></label>
-      {state.message ? <Banner tone={state.status === "success" ? "success" : "error"}>{state.message}</Banner> : null}
-      <Btn type="submit" loading={pending}>{c ? "Guardar" : "Crear colección"}</Btn>
+      <Field label="Descripción" name={id("description")} hint="Texto corto de la tarjeta en la portada." error={fe.description}><Textarea id={id("description")} name="description" rows={3} defaultValue={c?.description ?? ""} error={fe.description} /></Field>
+      <Field label="Introducción de la página" name={id("intro")} hint="Se muestra bajo el título de la colección. Vacío = usa la descripción." error={fe.intro}><Textarea id={id("intro")} name="intro" rows={4} defaultValue={c?.intro ?? ""} error={fe.intro} /></Field>
+      <div className="aform__grid">
+        <Field label="Banner de la página (URL)" name={id("banner_url")} hint="Foto ancha bajo la introducción. Vacío = sin banner." error={fe.banner_url}><Input id={id("banner_url")} name="banner_url" defaultValue={c?.banner_url ?? ""} error={fe.banner_url} /></Field>
+        <Field label="Título SEO" name={id("seo_title")} error={fe.seo_title}><Input id={id("seo_title")} name="seo_title" defaultValue={c?.seo_title ?? ""} error={fe.seo_title} /></Field>
+      </div>
+      <Field label="Descripción SEO" name={id("seo_description")} error={fe.seo_description}><Textarea id={id("seo_description")} name="seo_description" rows={2} defaultValue={c?.seo_description ?? ""} error={fe.seo_description} /></Field>
+      <label className="check"><input type="checkbox" name="active" defaultChecked={c?.active ?? true} /> <span>Visible en la tienda</span></label>
+      {state.status === "error" && state.message ? <Banner tone="error">{state.message}</Banner> : null}
+      <SaveBar dirty={dirty || !c} pending={pending} onDiscard={discard} formId={formId} label={c ? "Cambios sin guardar" : "Colección nueva"} saveLabel={c ? "Guardar" : "Crear colección"} />
     </form>
   );
 }
 
 export function SettingsForm({ s }: { s: ShopSettingsRow }) {
-  const [state, action, pending] = useActionState(saveSettings, initialFormState);
+  const { formRef, state, action, pending, dirty, onChange, discard } = useSaveForm(saveSettings, initialFormState);
   const fe = state.fieldErrors ?? {};
   return (
-    <form action={action} className="aform" noValidate>
+    <form action={action} className="aform" noValidate id="settings-form" ref={formRef} onChange={onChange}>
       <div className="aform__grid">
         <Field label="Costo de despacho (CLP)" name="shipping_clp" error={fe.shipping_clp}><Input name="shipping_clp" type="number" min={0} inputMode="numeric" defaultValue={s.shipping_clp} error={fe.shipping_clp} /></Field>
         <Field label="Envío gratis desde (CLP)" name="free_shipping_min_clp" error={fe.free_shipping_min_clp}><Input name="free_shipping_min_clp" type="number" min={0} inputMode="numeric" defaultValue={s.free_shipping_min_clp} error={fe.free_shipping_min_clp} /></Field>
         <Field label="WhatsApp (solo números, con 56)" name="whatsapp" hint="Es el mismo de Contenido del sitio → Marca y contacto (se sincronizan)." error={fe.whatsapp}><Input name="whatsapp" inputMode="numeric" defaultValue={s.whatsapp ?? ""} error={fe.whatsapp} /></Field>
       </div>
       <Field label="Barra de anuncios (una frase por línea)" name="announcement" error={fe.announcement}><Textarea name="announcement" rows={4} defaultValue={s.announcement.join("\n")} error={fe.announcement} /></Field>
-      {state.message ? <Banner tone={state.status === "success" ? "success" : "error"}>{state.message}</Banner> : null}
-      <Btn type="submit" loading={pending}>Guardar</Btn>
+      {state.status === "error" && state.message ? <Banner tone="error">{state.message}</Banner> : null}
+      <SaveBar dirty={dirty} pending={pending} onDiscard={discard} formId="settings-form" />
     </form>
   );
 }
 
 export function PromoForm({ codes }: { codes: PromoCodeRow[] }) {
-  const [state, action, pending] = useActionState(savePromo, initialFormState);
+  const { formRef, state, action, pending, dirty, onChange, discard } = useSaveForm(savePromo, initialFormState);
   const fe = state.fieldErrors ?? {};
   return (
     <div className="stack">
@@ -102,8 +110,8 @@ export function PromoForm({ codes }: { codes: PromoCodeRow[] }) {
           {codes.length === 0 ? <tr><td colSpan={7} className="atable__empty">Aún no hay códigos. Crea el primero abajo.</td></tr> : null}
         </tbody>
       </table></div>
-      <form action={action} className="aform" noValidate>
-        <div><h2 className="h4">Nuevo código</h2><p className="muted">Para editar uno existente, escribe el mismo código.</p></div>
+      <form action={action} className="aform" noValidate id="promo-form" ref={formRef} onChange={onChange}>
+        <div><h2 className="h4" id="nuevo-codigo">Nuevo código</h2><p className="muted">Para editar uno existente, escribe el mismo código.</p></div>
         <div className="aform__grid">
           <Field label="Código" name="code" error={fe.code}><Input name="code" placeholder="VERANO20" required error={fe.code} /></Field>
           <Field label="% descuento" name="discount_pct" error={fe.discount_pct}><Input name="discount_pct" type="number" min={1} max={90} defaultValue={10} error={fe.discount_pct} /></Field>
@@ -112,8 +120,9 @@ export function PromoForm({ codes }: { codes: PromoCodeRow[] }) {
           <Field label="Vence" name="expires_at" error={fe.expires_at}><Input name="expires_at" type="date" error={fe.expires_at} /></Field>
         </div>
         <label className="check"><input type="checkbox" name="active" defaultChecked /> <span>Activo</span></label>
-        {state.message ? <Banner tone={state.status === "success" ? "success" : "error"}>{state.message}</Banner> : null}
+        {state.status === "error" && state.message ? <Banner tone="error">{state.message}</Banner> : null}
         <Btn type="submit" loading={pending}>Guardar código</Btn>
+        <SaveBar dirty={dirty} pending={pending} onDiscard={discard} formId="promo-form" label="Código sin guardar" saveLabel="Guardar código" />
       </form>
     </div>
   );

@@ -76,6 +76,7 @@ export const TOOL_LABELS: Record<string, string> = {
   ver_producto: "Ver producto",
   listar_colecciones: "Ver colecciones",
   listar_descuentos: "Ver descuentos",
+  ver_promociones: "Ver promociones automáticas",
   ver_configuracion: "Ver configuración",
   listar_pedidos: "Ver pedidos",
   ver_pedido: "Ver pedido",
@@ -93,6 +94,7 @@ export const TOOL_LABELS: Record<string, string> = {
   crear_descuento: "Crear descuento",
   editar_descuento: "Editar descuento",
   desactivar_descuento: "Desactivar descuento",
+  editar_promocion: "Editar promoción automática",
   cambiar_anuncios: "Barra de anuncios",
   cambiar_envio: "Costos de envío",
   cambiar_banner: "Banner de colección",
@@ -110,6 +112,8 @@ export const TOOL_LABELS: Record<string, string> = {
   editar_pregunta_frecuente: "Pregunta frecuente",
   editar_contacto: "Contacto y redes",
   ver_meta: "Ver Meta (anuncios e Instagram)",
+  ver_calendario: "Ver calendario de Instagram",
+  programar_post: "Programar post de Instagram",
 };
 
 export const toolLabel = (name: string) => TOOL_LABELS[name] ?? name;

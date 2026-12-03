@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publicEnv } from "@/lib/env";
 import { getSiteSettings } from "@/features/cms/queries";
-import type { MailBrand, MailTemplateKey, MailTemplateOverrides } from "./types";
+import type { MailBrand, MailProvider, MailTemplateKey, MailTemplateOverrides } from "./types";
 import { MAIL_TEMPLATE_KEYS } from "./keys";
 
 /** Ajustes de correo sin secretos: es lo único que llega al panel. */
@@ -17,9 +17,12 @@ export type MailSettingsView = {
   notifyEmails: string[];
   enabled: Record<MailTemplateKey, boolean>;
   overrides: Partial<Record<MailTemplateKey, MailTemplateOverrides>>;
+  /** Quién envía los correos al cliente: Gmail directo o Klaviyo (evento + Flow, con respaldo Gmail). */
+  provider: MailProvider;
 };
 
-const SAFE_COLS = "google_email, connected_at, needs_reconnect, last_error, from_name, reply_to, notify_emails, enabled, overrides";
+const BASE_COLS = "google_email, connected_at, needs_reconnect, last_error, from_name, reply_to, notify_emails, enabled, overrides";
+const SAFE_COLS = `${BASE_COLS}, provider`;
 
 const overridesSchema = z.object({ subject: z.string().max(200).optional(), heading: z.string().max(200).optional(), intro: z.string().max(2000).optional() });
 
@@ -53,11 +56,27 @@ export const DEFAULT_SETTINGS: MailSettingsView = {
   notifyEmails: [],
   enabled: parseEnabled({}),
   overrides: {},
+  provider: "gmail",
 };
 
+type SettingsRow = { google_email: string | null; connected_at: string | null; needs_reconnect: boolean; last_error: string | null; from_name: string; reply_to: string | null; notify_emails: string[] | null; enabled: unknown; overrides: unknown; provider?: string | null };
+
+async function readSettingsRow(): Promise<SettingsRow | null> {
+  const db = createAdminClient();
+  const { data, error } = await db.from("mail_settings").select(SAFE_COLS).eq("id", true).maybeSingle();
+  if (!error) return data;
+  // 42703 = columna inexistente: la migración 0024 (provider) aún no se aplica. Se lee sin ella (Gmail).
+  if (error.code === "42703") {
+    const again = await db.from("mail_settings").select(BASE_COLS).eq("id", true).maybeSingle();
+    if (again.error) console.error("[mail] ajustes", again.error.message);
+    return again.data;
+  }
+  console.error("[mail] ajustes", error.message);
+  return null;
+}
+
 export async function getMailSettings(): Promise<MailSettingsView> {
-  const { data, error } = await createAdminClient().from("mail_settings").select(SAFE_COLS).eq("id", true).maybeSingle();
-  if (error) console.error("[mail] ajustes", error.message);
+  const data = await readSettingsRow();
   if (!data) return DEFAULT_SETTINGS;
   return {
     googleEmail: data.google_email,
@@ -69,6 +88,7 @@ export async function getMailSettings(): Promise<MailSettingsView> {
     notifyEmails: data.notify_emails ?? [],
     enabled: parseEnabled(data.enabled),
     overrides: parseOverrides(data.overrides),
+    provider: data.provider === "klaviyo" ? "klaviyo" : "gmail",
   };
 }
 

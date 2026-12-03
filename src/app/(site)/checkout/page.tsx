@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { Banner } from "@/components/ui";
 import { GuestCheckoutForm } from "@/features/orders/ui/guest-checkout-form";
 import { getSettings } from "@/features/catalog/queries";
+import { getLivePromotions } from "@/features/promotions/queries";
 import { getSessionProfile } from "@/lib/auth/session";
 import { TrackInitiateCheckout } from "@/features/channels/ui/track-events";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false } };
 
 export default async function CheckoutPage() {
-  const s = await getSettings();
+  const [s, promotions] = await Promise.all([getSettings(), getLivePromotions()]);
   const profile = await getSessionProfile();
   const sessionEmail = profile && !profile.disabled ? profile.email : null;
   return (
@@ -21,7 +22,7 @@ export default async function CheckoutPage() {
           ) : (
             <p className="muted" style={{ margin: "0 0 1rem" }}>¿Tienes cuenta? <a href="/cuenta?next=/checkout" className="link-underline">Inicia sesión</a> para guardar el pedido en tu cuenta — o sigue sin registro, como prefieras.</p>
           )}
-          <GuestCheckoutForm freeShippingMin={s.free_shipping_min_clp} shipping={s.shipping_clp} defaultEmail={sessionEmail ?? undefined} />
+          <GuestCheckoutForm freeShippingMin={s.free_shipping_min_clp} shipping={s.shipping_clp} defaultEmail={sessionEmail ?? undefined} promotions={promotions} />
         </div>
       </section>
       <TrackInitiateCheckout />

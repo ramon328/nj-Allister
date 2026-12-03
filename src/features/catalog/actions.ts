@@ -224,3 +224,54 @@ export async function setProductFlags(id: string, flags: { active?: boolean; fea
   revalidatePath(`/admin/productos/${id}`);
   return { status: "success", message: patch.active === undefined ? "Destacado actualizado." : patch.active ? "Ahora es visible en la tienda." : "Producto oculto." };
 }
+
+/* ----- Acciones masivas del listado (/admin/productos) ----- */
+export type BulkProductOp =
+  | { op: "mostrar" | "ocultar" }
+  | { op: "coleccion-agregar" | "coleccion-quitar"; collectionId: string }
+  | { op: "preset"; presetId: string };
+
+const bulkProductsSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(200),
+  action: z.discriminatedUnion("op", [
+    z.object({ op: z.enum(["mostrar", "ocultar"]) }),
+    z.object({ op: z.enum(["coleccion-agregar", "coleccion-quitar"]), collectionId: z.string().uuid() }),
+    z.object({ op: z.literal("preset"), presetId: z.string().uuid() }),
+  ]),
+});
+
+/** Mostrar/ocultar, agregar/quitar de una colección o aplicar un preset de opciones a varios productos. */
+export async function bulkProducts(ids: string[], action: BulkProductOp): Promise<FormState> {
+  await assertAdmin();
+  const parsed = bulkProductsSchema.safeParse({ ids, action });
+  if (!parsed.success) return { status: "error", message: "Selección inválida." };
+  const { ids: list, action: a } = parsed.data;
+  const supabase = await createClient();
+  const n = list.length;
+  const noun = n === 1 ? "producto" : "productos";
+  if (a.op === "mostrar" || a.op === "ocultar") {
+    const { data, error } = await supabase.from("products").update({ active: a.op === "mostrar" }).in("id", list).select("id");
+    if (error) return { status: "error", message: "No se pudo actualizar. Intenta de nuevo." };
+    revalidateCatalog();
+    revalidatePath("/lentes/[slug]", "page");
+    return { status: "success", message: `${data?.length ?? 0} ${noun} ${a.op === "mostrar" ? "visibles en la tienda" : "ocultos"}.` };
+  }
+  if (a.op === "coleccion-agregar" || a.op === "coleccion-quitar") {
+    const { data: col } = await supabase.from("collections").select("name").eq("id", a.collectionId).maybeSingle();
+    if (!col) return { status: "error", message: "Colección no encontrada." };
+    const { error } = a.op === "coleccion-agregar"
+      ? await supabase.from("product_collections").upsert(list.map((product_id) => ({ product_id, collection_id: a.collectionId })), { onConflict: "product_id,collection_id", ignoreDuplicates: true })
+      : await supabase.from("product_collections").delete().eq("collection_id", a.collectionId).in("product_id", list);
+    if (error) return { status: "error", message: "No se pudo cambiar la colección. Intenta de nuevo." };
+    revalidateCatalog();
+    revalidatePath("/admin/colecciones");
+    return { status: "success", message: `${n} ${noun} ${a.op === "coleccion-agregar" ? "agregados a" : "quitados de"} ${col.name}.` };
+  }
+  if (a.op !== "preset") return { status: "error", message: "Acción inválida." };
+  const { data: preset } = await supabase.from("option_presets").select("id, name, options").eq("id", a.presetId).maybeSingle();
+  if (!preset) return { status: "error", message: "Preset no encontrado." };
+  const changed = await applyPreset(supabase, preset, list, "aplicar");
+  revalidateCatalog();
+  revalidatePath("/lentes/[slug]", "page");
+  return { status: "success", message: `"${preset.name}" aplicado en ${changed} ${changed === 1 ? "producto" : "productos"}.` };
+}

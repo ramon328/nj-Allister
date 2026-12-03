@@ -3,7 +3,7 @@ import { z } from "zod";
 /* Contrato del CMS "Contenido del sitio": un esquema Zod por tipo de sección, menús, FAQ y ajustes.
    Compartido entre servidor (validación de acciones) y cliente (formularios del panel). Sin dependencias de servidor. */
 
-export const SECTION_TYPES = ["hero", "category_tiles", "product_row", "banner", "benefits", "editorial", "faq", "instagram", "text", "prose"] as const;
+export const SECTION_TYPES = ["hero", "category_tiles", "product_row", "banner", "benefits", "editorial", "faq", "instagram", "text", "prose", "social_reels"] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
 export const SECTION_LABEL: Record<SectionType, string> = {
@@ -17,6 +17,7 @@ export const SECTION_LABEL: Record<SectionType, string> = {
   instagram: "Instagram",
   text: "Texto libre",
   prose: "Página de texto",
+  social_reels: "Reels que venden",
 };
 
 /** Descripción corta de cada tipo para la biblioteca "Agregar sección" del editor. */
@@ -31,6 +32,7 @@ export const SECTION_DESCRIPTION: Record<SectionType, string> = {
   instagram: "Grilla de fotos con enlace a Instagram.",
   text: "Un título y párrafos. Para anuncios o un mensaje corto.",
   prose: "Página de texto con subtítulos, listas y foto opcional. Para Nosotros, Envíos o textos legales.",
+  social_reels: "Reels verticales de Instagram con el lente que aparece y botón para comprarlo. Se alimenta de Marketing → Contenido social.",
 };
 
 /* -------------------------------- páginas -------------------------------- */
@@ -115,13 +117,46 @@ const slugSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,6
 
 /* ------------------------------ secciones ------------------------------ */
 
+/** Foto opcional: vacía o una foto válida con su texto alternativo. */
+export const optionalImgSchema = z
+  .object({
+    src: z.union([z.literal(""), imageSrcSchema]).default(""),
+    alt: opt(180),
+    focal: focalSchema,
+  })
+  .refine((i) => !i.src || i.alt.length > 0, { message: "Describe la foto (texto alternativo).", path: ["alt"] });
+const NO_IMG = { src: "", alt: "", focal: "" };
+
+/** Botón opcional: sin texto ni enlace no se pinta; si tiene uno, pide el otro. */
+const ctaFields = { cta_label: opt(60), cta_href: z.union([z.literal(""), hrefSchema]).default("") };
+const ctaComplete = (d: { cta_label: string; cta_href: string }) => !d.cta_label === !d.cta_href;
+const ctaIssue = { message: "Completa el texto y el enlace del botón (o deja ambos vacíos).", path: ["cta_href"] };
+
+/** Diapositiva extra del hero (la primera son los campos principales de la sección). */
+export const heroSlideSchema = z
+  .object({
+    image: imgSchema,
+    image_mobile: optionalImgSchema.default(NO_IMG),
+    offer: opt(120),
+    title: req(60),
+    title_em: opt(60),
+    lead: opt(280),
+    ...ctaFields,
+  })
+  .refine(ctaComplete, ctaIssue);
+export type HeroSlide = z.infer<typeof heroSlideSchema>;
+
 export const heroDataSchema = z.object({
   offer: opt(120),
   title: req(60),
   title_em: opt(60),
   lead: opt(280),
   image: imgSchema,
+  /** Recorte vertical para celular (opcional; si falta se usa `image` con su punto focal). */
+  image_mobile: optionalImgSchema.default(NO_IMG),
   ctas: z.array(tokenLinkSchema.extend({ variant: z.enum(["light", "ghost-light"]) })).max(2, "Máximo 2 botones."),
+  /** Con diapositivas el hero pasa a ser un carrusel (la primera = los campos de arriba). */
+  slides: z.array(heroSlideSchema).max(6, "Máximo 6 diapositivas extra.").default([]),
 });
 
 export const categoryTilesDataSchema = z.object({
@@ -147,16 +182,43 @@ export const productRowDataSchema = z
   })
   .refine((d) => d.source !== "coleccion" || /^[a-z0-9][a-z0-9-]{1,63}$/.test(d.collection_slug), { message: "Elige la colección.", path: ["collection_slug"] });
 
-export const bannerDataSchema = z.object({
-  image: imgSchema,
-  title: req(60),
-  title_em: opt(60),
-  text: opt(240),
-  cta: linkSchema,
-});
+export const BANNER_LAYOUTS = ["overlay", "poster", "duo"] as const;
+export type BannerLayout = (typeof BANNER_LAYOUTS)[number];
+export const BANNER_LAYOUT_LABEL: Record<BannerLayout, string> = {
+  overlay: "Foto con el texto encima",
+  poster: "Imagen con el texto ya incluido (solo botón)",
+  duo: "Dos tarjetas lado a lado",
+};
 
-export const BENEFIT_ICONS = ["ship", "pay", "guarantee", "uv", "chat"] as const;
-export const BENEFIT_ICON_LABEL: Record<(typeof BENEFIT_ICONS)[number], string> = { ship: "Camión (envío)", pay: "Tarjeta (pago)", guarantee: "Sello (garantía)", uv: "Sol (UV)", chat: "Globo (ayuda)" };
+/** Segunda tarjeta del diseño "duo". */
+export const bannerSideSchema = z
+  .object({
+    image: optionalImgSchema.default(NO_IMG),
+    title: opt(60),
+    title_em: opt(60),
+    text: opt(240),
+    ...ctaFields,
+  })
+  .refine(ctaComplete, ctaIssue);
+
+export const bannerDataSchema = z
+  .object({
+    /** overlay = foto a sangre con texto; poster = la imagen ya trae el texto (el título solo lo leen Google y lectores de pantalla); duo = dos tarjetas. */
+    layout: z.enum(BANNER_LAYOUTS).default("overlay"),
+    image: imgSchema,
+    /** Versión para celular (opcional): otro recorte o, en "poster", la pieza vertical. */
+    image_mobile: optionalImgSchema.default(NO_IMG),
+    title: req(60),
+    title_em: opt(60),
+    text: opt(240),
+    cta: linkSchema,
+    side: bannerSideSchema.default({ image: NO_IMG, title: "", title_em: "", text: "", cta_label: "", cta_href: "" }),
+  })
+  .refine((d) => d.layout !== "duo" || Boolean(d.side.image.src), { message: "Sube la foto de la segunda tarjeta.", path: ["side", "image", "src"] })
+  .refine((d) => d.layout !== "duo" || Boolean(d.side.title), { message: "Escribe el título de la segunda tarjeta.", path: ["side", "title"] });
+
+export const BENEFIT_ICONS = ["ship", "pay", "guarantee", "uv", "chat", "polarized", "design", "case"] as const;
+export const BENEFIT_ICON_LABEL: Record<(typeof BENEFIT_ICONS)[number], string> = { ship: "Camión (envío)", pay: "Tarjeta (pago)", guarantee: "Sello (garantía)", uv: "Sol (UV)", chat: "Globo (ayuda)", polarized: "Lente (polarizado)", design: "Diamante (diseño)", case: "Estuche" };
 
 export const benefitsDataSchema = z.object({
   items: z
@@ -210,23 +272,30 @@ export const textDataSchema = z.object({
   body: req(4000),
 });
 
-/** Foto opcional: vacía o una foto válida con su texto alternativo. */
-export const optionalImgSchema = z
-  .object({
-    src: z.union([z.literal(""), imageSrcSchema]).default(""),
-    alt: opt(180),
-    focal: focalSchema,
-  })
-  .refine((i) => !i.src || i.alt.length > 0, { message: "Describe la foto (texto alternativo).", path: ["alt"] });
-
 export const proseDataSchema = z.object({
   eyebrow: opt(60),
   title: req(80),
   title_em: opt(80),
   /** Texto con formato simple: "## Subtítulo", "- lista", **negrita**, [enlace](/ruta) y variables. */
   body: req(12000),
-  image: optionalImgSchema.default({ src: "", alt: "", focal: "" }),
+  image: optionalImgSchema.default(NO_IMG),
 });
+
+export const REELS_SOURCES = ["most_viewed", "featured", "manual"] as const;
+export const REELS_SOURCE_LABEL: Record<(typeof REELS_SOURCES)[number], string> = {
+  most_viewed: "Los más vistos",
+  featured: "Destacados en Contenido social",
+  manual: "Orden manual de Contenido social",
+};
+
+export const socialReelsDataSchema = z.object({
+  title: req(60),
+  title_em: opt(60),
+  subtitle: opt(160),
+  source: z.enum(REELS_SOURCES).default("most_viewed"),
+  limit: z.coerce.number().int().refine((n) => n === 4 || n === 6 || n === 8 || n === 12, "Elige 4, 6, 8 o 12."),
+});
+export const SOCIAL_REELS_TEMPLATE = { title: "Compra el look", title_em: "de nuestros reels.", subtitle: "Los lentes que salen en nuestros videos de Instagram, listos para tu carro.", source: "most_viewed", limit: 8 } as const;
 
 export const sectionDataSchemas = {
   hero: heroDataSchema,
@@ -239,6 +308,7 @@ export const sectionDataSchemas = {
   instagram: instagramDataSchema,
   text: textDataSchema,
   prose: proseDataSchema,
+  social_reels: socialReelsDataSchema,
 } satisfies Record<SectionType, z.ZodType>;
 
 export type SectionDataMap = { [K in SectionType]: z.infer<(typeof sectionDataSchemas)[K]> };
@@ -252,6 +322,7 @@ export type FaqSectionData = SectionDataMap["faq"];
 export type InstagramData = SectionDataMap["instagram"];
 export type TextData = SectionDataMap["text"];
 export type ProseData = SectionDataMap["prose"];
+export type SocialReelsData = SectionDataMap["social_reels"];
 
 /** Sección ya validada y lista para pintar. */
 export type Section = { [K in SectionType]: { id: string; type: K; data: SectionDataMap[K] } }[SectionType];

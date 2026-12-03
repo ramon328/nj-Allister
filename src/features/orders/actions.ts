@@ -148,3 +148,40 @@ export async function refundOrderPayment(orderId: string, amount?: number): Prom
   revalidatePath(`/admin/pedidos/${orderId}`);
   return r.ok ? { status: "success", message: "Reembolso solicitado a Mercado Pago." } : { status: "error", message: r.message ?? "Mercado Pago rechazó el reembolso." };
 }
+
+export type BulkOrderResult = { status: "success" | "error"; message: string; updated: number; skipped: number };
+const BULK_TARGETS = ["preparing", "shipped", "delivered"] as const;
+const bulkSchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(100), to: z.enum(BULK_TARGETS) });
+
+/**
+ * Panel: cambia el estado de varios pedidos a la vez (Preparando / Enviado / Entregado).
+ * Mismas reglas que el detalle: solo transiciones válidas (los demás se saltan) y se envía el correo
+ * de cada cambio. "Pagado" nunca es masivo (exige superadmin + nota).
+ */
+export async function bulkSetOrderStatus(ids: string[], to: (typeof BULK_TARGETS)[number]): Promise<BulkOrderResult> {
+  await assertAdmin();
+  const parsed = bulkSchema.safeParse({ ids, to });
+  if (!parsed.success) return { status: "error", message: "Selección inválida.", updated: 0, skipped: 0 };
+  const supabase = await createClient();
+  const { data: rows, error } = await supabase.from("orders").select("id, status").in("id", parsed.data.ids);
+  if (error) return { status: "error", message: "No se pudieron leer los pedidos.", updated: 0, skipped: 0 };
+  const eligible = (rows ?? []).filter((r) => ORDER_TRANSITIONS[r.status].includes(parsed.data.to)).map((r) => r.id);
+  let updated = 0;
+  for (const id of eligible) {
+    const { error: e } = await supabase.from("orders").update({ status: parsed.data.to }).eq("id", id);
+    if (e) continue;
+    updated += 1;
+    await sendOrderMail(id, parsed.data.to);
+  }
+  revalidatePath("/admin/pedidos");
+  revalidatePath("/admin");
+  const skipped = parsed.data.ids.length - updated;
+  return {
+    status: updated ? "success" : "error",
+    updated,
+    skipped,
+    message: updated
+      ? `${updated} ${updated === 1 ? "pedido actualizado" : "pedidos actualizados"}${skipped ? ` · ${skipped} sin cambio (su estado no lo permite)` : ""}.`
+      : "Ninguno de los pedidos elegidos puede pasar a ese estado.",
+  };
+}

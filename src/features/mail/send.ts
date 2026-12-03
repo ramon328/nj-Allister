@@ -121,3 +121,17 @@ export async function deliver(opts: {
     return { status: "failed", error: msg };
   }
 }
+
+/** ¿Ya quedó enviado este correo (por cualquier proveedor)? Evita que el respaldo Gmail duplique uno ya delegado a Klaviyo. */
+export async function alreadySent(idempotencyKey: string): Promise<boolean> {
+  const { data } = await createAdminClient().from("mail_log").select("id").eq("idempotency_key", idempotencyKey).eq("status", "sent").maybeSingle();
+  return Boolean(data);
+}
+
+/** Registra un correo delegado a Klaviyo (Klaviyo aceptó el evento; el Flow hace el envío). */
+export async function logKlaviyoSent(row: { template_key: string; order_id: string; to_email: string; subject: string; idempotency_key: string }): Promise<void> {
+  const { error } = await createAdminClient()
+    .from("mail_log")
+    .upsert({ ...row, status: "sent", provider: "klaviyo", error: null, gmail_message_id: null }, { onConflict: "idempotency_key" });
+  if (error) console.error("[mail] log", error.message);
+}

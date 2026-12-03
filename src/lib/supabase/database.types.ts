@@ -37,6 +37,16 @@ export type CollectionRow = Timestamps & {
   badge: string | null;
   sort: number;
   active: boolean;
+  /** 0018: introducción larga de la página de la colección, banner y SEO propios. */
+  intro: string | null;
+  banner_url: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  /** 0023: vínculo y estado de la sincronización con Shopify. */
+  shopify_id?: number | null;
+  shopify_updated_at?: string | null;
+  shopify_synced_at?: string | null;
+  shopify_sync?: Json | null;
 };
 export type CollectionView = CollectionRow & { product_count: number };
 
@@ -75,6 +85,10 @@ export type ProductRow = Timestamps & {
   shopify_id: number | null;
   /** Modelo 3D del probador (migración 0003). Opcional: no va en PRODUCT_COLS. */
   model_3d_url?: string | null;
+  /** 0023: sincronización con Shopify (no van en PRODUCT_COLS). */
+  shopify_updated_at?: string | null;
+  shopify_synced_at?: string | null;
+  shopify_sync?: Json | null;
 };
 
 export type PromoCodeRow = {
@@ -86,6 +100,27 @@ export type PromoCodeRow = {
   active: boolean;
   expires_at: string | null;
   created_at: string;
+};
+
+/** 0019: promociones automáticas (2x1, % por colección). */
+export type PromotionType = "buy_x_get_y" | "percent_collection";
+export type PromotionScope = "all" | "collections" | "kinds";
+export type PromotionRow = Timestamps & {
+  id: string;
+  name: string;
+  label: string;
+  type: PromotionType;
+  buy_qty: number;
+  free_qty: number;
+  percent: number | null;
+  active: boolean;
+  starts_at: string;
+  ends_at: string | null;
+  applies_to: PromotionScope;
+  collection_ids: string[];
+  kinds: ProductKind[];
+  combinable_with_codes: boolean;
+  priority: number;
 };
 
 export type OrderAddress = {
@@ -125,6 +160,9 @@ export type OrderRow = Timestamps & {
   paid_at: string | null;
   tracking: string | null;
   reminder_sent_at: string | null;
+  /** 0019: promoción automática aplicada (null si no hubo o ganó el código). */
+  promotion_id: string | null;
+  promotion_label: string | null;
 };
 export type OrderView = OrderRow & { item_count: number; units: number };
 
@@ -140,6 +178,8 @@ export type OrderItemRow = {
   image_url: string | null;
   options: OrderItemOption[] | null;
   instructions: string | null;
+  /** 0019: unidades de la línea que salieron gratis por la promoción. */
+  promo_free_units: number;
 };
 
 export type OrderEventRow = {
@@ -166,9 +206,12 @@ export type MailSettingsRow = {
   notify_emails: string[];
   enabled: Json;
   overrides: Json;
+  /** Proveedor de correos al cliente (0024). */
+  provider: MailProvider;
   updated_at: string;
 };
 
+export type MailProvider = "gmail" | "klaviyo";
 export type MailLogStatus = "sending" | "sent" | "failed" | "skipped";
 export type MailLogRow = {
   id: number;
@@ -178,7 +221,7 @@ export type MailLogRow = {
   to_email: string;
   subject: string;
   status: MailLogStatus;
-  provider: "gmail" | "resend" | null;
+  provider: "gmail" | "resend" | "klaviyo" | null;
   error: string | null;
   gmail_message_id: string | null;
   idempotency_key: string | null;
@@ -262,7 +305,7 @@ export type AdminAuditLogRow = {
   created_at: string;
   user_id: string | null;
   user_email: string;
-  source: "asistente" | "panel";
+  source: "asistente" | "panel" | "cron";
   tool: string;
   action_id: string | null;
   summary: string;
@@ -387,6 +430,90 @@ export type OrderAttributionRow = {
   created_at: string;
 };
 
+/** Nota interna del equipo sobre un cliente, por correo en minúsculas (0020). Solo admin. */
+export type CustomerNoteRow = { email: string; note: string; updated_at: string; updated_by: string | null };
+
+/** 0021: contenido social (reels/posts/anuncios) anclado a productos. */
+export type SocialSource = "instagram" | "facebook" | "meta_ad" | "tiktok" | "manual";
+export type SocialMediaType = "image" | "video" | "carousel";
+export type SocialMetrics = Partial<Record<"views" | "plays" | "reach" | "likes" | "comments" | "shares" | "saves" | "ad_spend" | "ad_purchases" | "roas", number>>;
+export type SocialPostRow = Timestamps & {
+  id: string;
+  source: SocialSource;
+  external_id: string | null;
+  media_type: SocialMediaType;
+  permalink: string | null;
+  caption: string;
+  posted_at: string | null;
+  video_path: string | null;
+  poster_path: string | null;
+  image_paths: string[];
+  metrics: SocialMetrics;
+  metrics_updated_at: string | null;
+  featured: boolean;
+  badge_text: string;
+  visible: boolean;
+  position: number;
+  /** Solo service role (privilegios por columna). */
+  clicks: number;
+  add_to_cart: number;
+  suggested_product_ids: string[];
+  sync_note: string | null;
+  updated_by: string | null;
+};
+export type SocialPostProductRow = { post_id: string; product_id: string; position: number; is_primary: boolean };
+
+/** 0022: calendario de publicaciones (Marketing → Calendario). */
+export type ScheduledChannel = "instagram" | "facebook" | "tiktok";
+export type ScheduledKind = "feed" | "carousel" | "reel" | "story";
+export type ScheduledStatus = "draft" | "scheduled" | "publishing" | "published" | "failed" | "canceled";
+export type ScheduledMedia = { path: string; type: "image" | "video"; width: number; height: number; duration?: number; codec?: string };
+export type ScheduledPostRow = Timestamps & {
+  id: string;
+  channel: ScheduledChannel;
+  kind: ScheduledKind;
+  media: ScheduledMedia[];
+  thumb_path: string | null;
+  caption: string;
+  hashtags: string;
+  product_ids: string[];
+  scheduled_at: string | null;
+  timezone: string;
+  status: ScheduledStatus;
+  attempts: number;
+  next_attempt_at: string | null;
+  claimed_at: string | null;
+  container_id: string | null;
+  publish_requested_at: string | null;
+  last_error: string | null;
+  published_media_id: string | null;
+  published_at: string | null;
+  permalink: string | null;
+  create_social_post: boolean;
+  social_post_id: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+};
+
+/** 0023: ejecución de la sincronización con Shopify. */
+export type SyncRunStatus = "running" | "ok" | "partial" | "error" | "skipped";
+export type SyncRunRow = {
+  id: string;
+  source: "shopify";
+  trigger: "manual" | "cron";
+  status: SyncRunStatus;
+  dry_run: boolean;
+  started_at: string;
+  finished_at: string | null;
+  stats: Json;
+  changes: Json;
+  conflicts: Json;
+  backup: Json;
+  message: string | null;
+  created_by: string | null;
+};
+export type SyncStateRow = { key: string; value: Json; updated_at: string };
+
 type Tbl<R, I = Partial<R>, U = Partial<R>> = { Row: R; Insert: I; Update: U; Relationships: [] };
 
 export type Database = {
@@ -397,8 +524,9 @@ export type Database = {
       collections: Tbl<CollectionRow>;
       products: Tbl<ProductRow>;
       option_presets: Tbl<OptionPresetRow, Pick<OptionPresetRow, "slug" | "name"> & Partial<OptionPresetRow>>;
-      product_collections: Tbl<{ product_id: string; collection_id: string }>;
+      product_collections: Tbl<{ product_id: string; collection_id: string; position: number | null }>;
       promo_codes: Tbl<PromoCodeRow>;
+      promotions: Tbl<PromotionRow, Pick<PromotionRow, "name" | "label" | "type"> & Partial<PromotionRow>>;
       orders: Tbl<OrderRow>;
       order_items: Tbl<OrderItemRow>;
       order_events: Tbl<OrderEventRow>;
@@ -417,7 +545,13 @@ export type Database = {
       site_menus: Tbl<SiteMenuRow>;
       site_faqs: Tbl<SiteFaqRow, Pick<SiteFaqRow, "question" | "answer"> & Partial<SiteFaqRow>>;
       site_drafts: Tbl<SiteDraftRow, Pick<SiteDraftRow, "key" | "data"> & Partial<SiteDraftRow>>;
+      social_posts: Tbl<SocialPostRow>;
+      scheduled_posts: Tbl<ScheduledPostRow>;
+      social_post_products: Tbl<SocialPostProductRow, Pick<SocialPostProductRow, "post_id" | "product_id"> & Partial<SocialPostProductRow>>;
+      customer_notes: Tbl<CustomerNoteRow, Pick<CustomerNoteRow, "email"> & Partial<CustomerNoteRow>>;
       site_revisions: Tbl<SiteRevisionRow, Pick<SiteRevisionRow, "entity" | "entity_id" | "data"> & Partial<Omit<SiteRevisionRow, "id">>>;
+      sync_runs: Tbl<SyncRunRow, Pick<SyncRunRow, "trigger"> & Partial<SyncRunRow>>;
+      sync_state: Tbl<SyncStateRow, Pick<SyncStateRow, "key"> & Partial<SyncStateRow>>;
     };
     Views: {
       collections_view: { Row: CollectionView; Relationships: [] };
@@ -431,8 +565,14 @@ export type Database = {
       is_superadmin: { Args: Record<string, never>; Returns: boolean };
       set_product_collections: { Args: { p_product: string; p_collections: string[] }; Returns: undefined };
       promo_pct: { Args: { p_code: string; p_subtotal: number }; Returns: number };
+      compute_promotion: {
+        Args: { p_lines: Json; p_at?: string };
+        Returns: { promotion_id: string | null; label: string | null; combinable: boolean | null; discount_clp: number; free_units: number[] }[];
+      };
       rate_allow: { Args: { p_key: string; p_max?: number; p_window_min?: number; p_max_day?: number }; Returns: boolean };
       rate_limits_cleanup: { Args: Record<string, never>; Returns: undefined };
+      claim_scheduled_posts: { Args: { p_limit?: number; p_stale_minutes?: number; p_only?: string | null }; Returns: ScheduledPostRow[] };
+      social_post_track: { Args: { p_post: string; p_kind: "click" | "add_to_cart" }; Returns: undefined };
       create_guest_order: {
         Args: { p_items: Json; p_contact: Json; p_address: Json; p_request_id: string; p_terms_version: string; p_notes?: string | null; p_promo_code?: string | null; p_user_id?: string | null };
         Returns: { new_order_id: string; access_token: string }[];
@@ -441,7 +581,7 @@ export type Database = {
       expire_pending_orders: { Args: { p_hours?: number }; Returns: string[] };
       search_catalog: { Args: { p_q: string; p_limit?: number }; Returns: SearchHit[] };
     };
-    Enums: { app_role: AppRole; order_status: OrderStatus; product_kind: ProductKind };
+    Enums: { app_role: AppRole; order_status: OrderStatus; product_kind: ProductKind; promotion_type: PromotionType; promotion_scope: PromotionScope };
     CompositeTypes: Record<string, never>;
   };
 };

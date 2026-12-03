@@ -3,13 +3,17 @@ import { useEffect } from "react";
 import { SafeImage } from "@/features/catalog/ui/safe-image";
 import { formatCLP } from "@/lib/format";
 import { ArrowIcon } from "@/components/ui";
-import { cart, cartCount, cartSubtotal, drawer, lineKey, lineLabel, useCart, useDrawer } from "../store";
+import { cart, cartCount, drawer, lineKey, lineLabel, useCart, useDrawer } from "../store";
+import type { PromotionRule } from "@/features/promotions/compute";
+import { FreeTag, PromoNudge, PromoTotalRow, useCartTotals } from "@/features/promotions/ui/cart-promo";
 
-export function CartDrawer({ freeShippingMin, shipping }: { freeShippingMin: number; shipping: number }) {
+export function CartDrawer({ freeShippingMin, shipping, promotions = [] }: { freeShippingMin: number; shipping: number; promotions?: PromotionRule[] }) {
   const state = useCart();
   const open = useDrawer();
-  const subtotal = cartSubtotal(state);
-  const falta = Math.max(0, freeShippingMin - subtotal);
+  const t = useCartTotals(state.items, promotions, { freeShippingMin, shipping });
+  const subtotal = t.subtotal;
+  // Mismo criterio que el servidor: el envío gratis se mide sobre el subtotal ya rebajado.
+  const falta = Math.max(0, freeShippingMin - (subtotal - t.discount));
 
   useEffect(() => {
     if (!open) return;
@@ -37,9 +41,10 @@ export function CartDrawer({ freeShippingMin, shipping }: { freeShippingMin: num
         ) : (
           <>
             <p className="drawer__ship">{falta > 0 ? <>Te faltan <strong>{formatCLP(falta)}</strong> para envío gratis.</> : <>Tienes <strong>envío gratis</strong>.</>}</p>
-            <div className="drawer__bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (subtotal / freeShippingMin) * 100)}%` }} /></div>
+            <div className="drawer__bar" aria-hidden="true"><span style={{ width: `${freeShippingMin > 0 ? Math.min(100, ((subtotal - t.discount) / freeShippingMin) * 100) : 100}%` }} /></div>
+            <PromoNudge items={state.items} promotions={promotions} now={t.now} />
             <ul className="drawer__list">
-              {state.items.map((i) => {
+              {state.items.map((i, idx) => {
                 const k = lineKey(i);
                 return (
                   <li key={k} className="line">
@@ -48,6 +53,7 @@ export function CartDrawer({ freeShippingMin, shipping }: { freeShippingMin: num
                       <a href={`/lentes/${i.slug}`} className="line__name">{i.name}</a>
                       <p className="line__meta">{lineLabel(i) || i.sku}</p>
                       {i.instructions ? <p className="line__note">Instrucciones: {i.instructions}</p> : null}
+                      <FreeTag free={t.freeUnits[idx] ?? 0} quantity={i.quantity} label={t.promotion?.label} />
                       <div className="line__row">
                         <div className="qty" role="group" aria-label="Cantidad">
                           <button type="button" onClick={() => cart.setQty(k, i.quantity - 1)} aria-label="Menos" disabled={i.quantity <= 1}>−</button>
@@ -65,8 +71,9 @@ export function CartDrawer({ freeShippingMin, shipping }: { freeShippingMin: num
             <footer className="drawer__foot">
               <dl className="totals">
                 <div><dt>Subtotal</dt><dd>{formatCLP(subtotal)}</dd></div>
-                <div><dt>Despacho</dt><dd>{falta > 0 ? formatCLP(shipping) : "Gratis"}</dd></div>
-                <div className="totals__total"><dt>Total</dt><dd>{formatCLP(subtotal + (falta > 0 ? shipping : 0))}</dd></div>
+                <PromoTotalRow totals={t} />
+                <div><dt>Despacho</dt><dd>{t.shipping > 0 ? formatCLP(t.shipping) : "Gratis"}</dd></div>
+                <div className="totals__total"><dt>Total</dt><dd>{formatCLP(t.total)}</dd></div>
               </dl>
               <a href="/checkout" className="btn btn--dark btn--lg" onClick={() => drawer.close()}><span>Ir a pagar</span><i className="btn__icon"><ArrowIcon /></i></a>
               <a href="/carrito" className="link-underline" onClick={() => drawer.close()}>Ver carro completo</a>

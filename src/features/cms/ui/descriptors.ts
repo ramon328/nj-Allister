@@ -1,4 +1,4 @@
-import { BENEFIT_ICONS, BENEFIT_ICON_LABEL, FAQ_PLACEMENTS, FAQ_PLACEMENT_LABEL, PRODUCT_SOURCES, PRODUCT_SOURCE_LABEL, type SectionType } from "../schemas";
+import { BANNER_LAYOUTS, BANNER_LAYOUT_LABEL, BENEFIT_ICONS, BENEFIT_ICON_LABEL, FAQ_PLACEMENTS, FAQ_PLACEMENT_LABEL, PRODUCT_SOURCES, PRODUCT_SOURCE_LABEL, REELS_SOURCES, REELS_SOURCE_LABEL, type SectionType } from "../schemas";
 
 /* Formulario de cada tipo de sección, descrito como datos: el editor genérico (fields.tsx) lo pinta.
    Las claves y límites calzan con los esquemas Zod de schemas.ts (que validan de nuevo en el servidor). */
@@ -14,9 +14,16 @@ export type FieldDesc =
   | { kind: "link"; key: string; label: string; fallback?: boolean; tokens?: boolean }
   | { kind: "date"; key: string; label: string }
   | { kind: "collections"; key: string; label: string; hint?: string }
+  | { kind: "group"; key: string; label: string; hint?: string; fields: FieldDesc[] }
   | { kind: "list"; key: string; label: string; item: string; max: number; fields: FieldDesc[]; blank: () => unknown };
 
 const opts = <T extends string>(values: readonly T[], labels: Record<T, string>): Option[] => values.map((v) => ({ value: v, label: labels[v] }));
+
+/** Botón opcional (texto + destino): vacío = sin botón. */
+const optionalCtaFields: FieldDesc[] = [
+  { kind: "text", key: "cta_label", label: "Texto del botón (opcional)", max: 60 },
+  { kind: "href", key: "cta_href", label: "Destino del botón", optional: true },
+];
 
 const titleFields = (em = true): FieldDesc[] => [
   { kind: "text", key: "title", label: "Título", max: 60 },
@@ -42,6 +49,24 @@ export const SECTION_FORMS: Record<SectionType, FieldDesc[]> = {
       ],
       blank: () => ({ label: "Ver colección", href: "/coleccion", variant: "ghost-light", fallback_label: "" }),
     },
+    { kind: "image", key: "image_mobile", label: "Foto para celular (opcional, vertical)", minWidth: 1080, optional: true },
+    {
+      kind: "list",
+      key: "slides",
+      label: "Más diapositivas (carrusel)",
+      item: "Diapositiva",
+      max: 6,
+      fields: [
+        { kind: "image", key: "image", label: "Foto", minWidth: 1600 },
+        { kind: "image", key: "image_mobile", label: "Foto para celular (opcional, vertical)", minWidth: 1080, optional: true },
+        { kind: "text", key: "offer", label: "Antetítulo", max: 120 },
+        { kind: "text", key: "title", label: "Título (primera línea)", max: 60 },
+        { kind: "text", key: "title_em", label: "Título (segunda línea, en dorado)", max: 60 },
+        { kind: "text", key: "lead", label: "Bajada", max: 280, rows: 2 },
+        ...optionalCtaFields,
+      ],
+      blank: () => ({ image: { src: "", alt: "", focal: "" }, image_mobile: { src: "", alt: "", focal: "" }, offer: "", title: "Nueva diapositiva", title_em: "", lead: "", cta_label: "Ver colección", cta_href: "/coleccion" }),
+    },
   ],
   category_tiles: [
     ...titleFields(),
@@ -57,10 +82,23 @@ export const SECTION_FORMS: Record<SectionType, FieldDesc[]> = {
     { kind: "text", key: "anchor", label: "Ancla (opcional, para enlazar #ancla)", max: 40 },
   ],
   banner: [
+    { kind: "select", key: "layout", label: "Diseño", options: opts(BANNER_LAYOUTS, BANNER_LAYOUT_LABEL), hint: "“Imagen con el texto ya incluido”: el título no se pinta (lo leen Google y lectores de pantalla) y el botón va abajo a la derecha (celular: abajo al centro)." },
     { kind: "image", key: "image", label: "Foto", minWidth: 1600 },
+    { kind: "image", key: "image_mobile", label: "Foto para celular (opcional, vertical)", minWidth: 1080, optional: true },
     ...titleFields(),
     { kind: "text", key: "text", label: "Texto", max: 240, rows: 3 },
     { kind: "link", key: "cta", label: "Botón" },
+    {
+      kind: "group",
+      key: "side",
+      label: "Segunda tarjeta (solo diseño “Dos tarjetas”)",
+      fields: [
+        { kind: "image", key: "image", label: "Foto", minWidth: 1000, optional: true },
+        ...titleFields(),
+        { kind: "text", key: "text", label: "Texto", max: 240, rows: 2 },
+        ...optionalCtaFields,
+      ],
+    },
   ],
   benefits: [
     {
@@ -118,5 +156,11 @@ export const SECTION_FORMS: Record<SectionType, FieldDesc[]> = {
     { kind: "text", key: "title_em", label: "Título (parte destacada, en dorado)", max: 80 },
     { kind: "text", key: "body", label: "Texto", max: 12000, rows: 16, tokens: true, rich: true },
     { kind: "image", key: "image", label: "Foto al costado (opcional)", minWidth: 1200, optional: true },
+  ],
+  social_reels: [
+    ...titleFields(),
+    { kind: "text", key: "subtitle", label: "Bajada", max: 160, rows: 2 },
+    { kind: "select", key: "source", label: "Qué reels se muestran", options: opts(REELS_SOURCES, REELS_SOURCE_LABEL), hint: "Solo aparecen reels publicados y con un producto vinculado en Marketing → Contenido social." },
+    { kind: "select", key: "limit", label: "Cantidad", numeric: true, options: [4, 6, 8, 12].map((n) => ({ value: String(n), label: `${n} reels` })) },
   ],
 };

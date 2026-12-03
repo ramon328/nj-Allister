@@ -46,7 +46,8 @@ function subscribe(l: () => void) {
 }
 
 export const cart = {
-  add(item: Omit<CartItem, "quantity">, qty = 1, opts: { openDrawer?: boolean } = {}): boolean {
+  /** `contentCategory`: de dónde vino el agregado (p. ej. "reel") para los pixeles. */
+  add(item: Omit<CartItem, "quantity">, qty = 1, opts: { openDrawer?: boolean; contentCategory?: string } = {}): boolean {
     load();
     if (!Number.isInteger(qty) || qty < 1) return false;
     const k = lineKey(item);
@@ -58,7 +59,7 @@ export const cart = {
     state = { items };
     emit();
     if (opts.openDrawer !== false) drawer.open();
-    track("AddToCart", { items: [{ id: contentId(item.sku, item.productId), name: item.name, price: item.price, quantity: qty }], value: item.price * qty, currency: "CLP" });
+    track("AddToCart", { items: [{ id: contentId(item.sku, item.productId), name: item.name, price: item.price, quantity: qty, url: `/lentes/${item.slug}`, image: item.image }], value: item.price * qty, currency: "CLP", ...(opts.contentCategory ? { contentCategory: opts.contentCategory } : {}) });
     return true;
   },
   setQty(key: string, qty: number) {

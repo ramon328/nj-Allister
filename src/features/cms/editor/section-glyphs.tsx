@@ -96,6 +96,13 @@ const LARGE: Record<SectionType, React.ReactNode> = {
       <path d="M22 30h76M22 38h76M22 46h60M22 54h70" />
     </>
   ),
+  social_reels: (
+    <>
+      {[10, 46, 82].map((x) => <rect key={x} x={x} y="6" width="28" height="48" rx="5" fill="rgba(21,19,17,0.06)" />)}
+      {[10, 46, 82].map((x) => <path key={`p${x}`} d={`M${x + 11} 24l8 5-8 5z`} stroke={GOLD} />)}
+      {[10, 46, 82].map((x) => <path key={`l${x}`} d={`M${x} 62h20`} />)}
+    </>
+  ),
   prose: (
     <>
       <path d="M10 12h22" stroke={GOLD} />
@@ -118,4 +125,5 @@ const SMALL: Record<SectionType, React.ReactNode> = {
   instagram: <>{[10, 40, 70].map((x) => <rect key={x} x={x} y="20" width="26" height="32" rx="5" />)}<rect x="100" y="20" width="10" height="32" rx="4" /></>,
   text: <><path d="M24 18h72M16 36h88M16 54h64" /></>,
   prose: <><path d="M12 16h50M12 32h46M12 46h46M12 60h30" /><rect x="72" y="14" width="36" height="46" rx="6" /></>,
+  social_reels: <>{[12, 48, 84].map((x) => <rect key={x} x={x} y="10" width="24" height="44" rx="5" />)}{[12, 48, 84].map((x) => <path key={`p${x}`} d={`M${x + 9} 27l7 5-7 5z`} />)}</>,
 };

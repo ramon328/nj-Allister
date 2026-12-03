@@ -39,7 +39,7 @@ export default async function CardPage() {
               <h1 className="dcard__claim">El nivel que <em>podemos lograr.</em></h1>
               <p className="dcard__person">Pilar Reyes</p>
             </div>
-            <p className="dcard__lines">Polarizada · Magnética</p>
+            <p className="dcard__lines">Filtro azul · Polarizada · Magnética</p>
           </div>
 
           <p className="dcard__intro">

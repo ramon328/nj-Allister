@@ -14,6 +14,7 @@ import { getFlowLive, FLOW_STATUS_LABEL, flowMedia } from "@/features/payments/l
 import { REFUND_STATUS_LABEL, refundedTotal } from "@/features/payments/refunds";
 import { checkFlowConnection, flowEnvironment } from "@/lib/payments/flow";
 import { getTikTokSummary } from "@/features/tiktok/summary";
+import { adminListPromotions } from "@/features/promotions/queries";
 import { defineRead } from "./define";
 import { clip, findProducts, KIND_LABEL, maskEmail, productFilterSchema, resolveProduct } from "./helpers";
 
@@ -126,6 +127,30 @@ export const readTools = [
   }),
 
   defineRead({
+    name: "ver_promociones",
+    description: "Promociones automáticas (sin código, p. ej. 2x1): id, nombre, etiqueta, regla, a qué aplica, vigencia (hora Chile), si se suma a los códigos, prioridad y si está vigente. En el 2x1 salen gratis las unidades más baratas; no se acumula con códigos salvo que sea combinable (si no, se aplica lo que más le conviene al cliente).",
+    schema: z.object({}),
+    run: async () => {
+      const [rows, cols] = await Promise.all([adminListPromotions(), adminListCollections()]);
+      const now = Date.now();
+      const cl = (iso: string | null) => (iso ? new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago" }) : null);
+      return rows.map((p) => ({
+        id: p.id,
+        nombre: p.name,
+        etiqueta: p.label,
+        regla: p.type === "buy_x_get_y" ? `Lleva ${p.buy_qty}, ${p.free_qty} gratis (las más baratas)` : `${p.percent}% automático`,
+        aplica_a: p.applies_to === "all" ? "Toda la tienda" : p.applies_to === "collections" ? p.collection_ids.map((id) => cols.find((c) => c.id === id)?.name ?? id) : p.kinds.map((k) => KIND_LABEL[k]),
+        comienza: cl(p.starts_at),
+        termina: cl(p.ends_at),
+        combinable_con_codigos: p.combinable_with_codes,
+        prioridad: p.priority,
+        activa: p.active,
+        vigente_ahora: p.active && Date.parse(p.starts_at) <= now && (!p.ends_at || Date.parse(p.ends_at) > now),
+      }));
+    },
+  }),
+
+  defineRead({
     name: "ver_configuracion",
     description: "Configuración de la tienda: costo de envío, envío gratis desde, WhatsApp, frases de la barra de anuncios y qué banners se pueden editar.",
     schema: z.object({}),
@@ -173,6 +198,7 @@ export const readTools = [
         subtotal_clp: o.subtotal_clp,
         descuento_clp: o.discount_clp,
         codigo_descuento: o.promo_code,
+        promocion: o.promotion_label,
         envio_clp: o.shipping_clp,
         pagado: o.paid_at,
         medio_pago: o.payment_method,
@@ -182,7 +208,7 @@ export const readTools = [
         notas_cliente: clip(o.notes, 300),
         notas_internas: clip(o.admin_notes, 300),
         estados_siguientes_permitidos: ORDER_TRANSITIONS[o.status],
-        productos: d.items.map((i) => ({ nombre: i.name, sku: i.sku, variante: i.variant_label, cantidad: i.quantity, precio_unitario_clp: i.unit_price_clp })),
+        productos: d.items.map((i) => ({ nombre: i.name, sku: i.sku, variante: i.variant_label, cantidad: i.quantity, precio_unitario_clp: i.unit_price_clp, unidades_gratis_promocion: i.promo_free_units })),
         historial: d.events.slice(0, 10).map((e) => ({ fecha: e.created_at, de: e.from_status, a: e.to_status })),
         correos: (mails ?? []).map((m) => ({ fecha: m.created_at, plantilla: m.template_key, estado: m.status, error: clip(m.error, 120) })),
       };

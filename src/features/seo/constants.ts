@@ -54,9 +54,15 @@ export function plainText(text: string | null | undefined): string {
   if (!text) return "";
   return text
     .replace(/<[^>]*>/g, " ")
+    .replace(/(^|\n)#{2,3}\s+/g, "$1")
     .replace(/&nbsp;/g, " ")
     .replace(/[_=\-–—]{4,}/g, " ")
     .replace(/(^|\s)[•·]\s*/g, "$1")
+    // Formato de catalog/rich-text: **negrita**, [texto](https://…) y tablas "| a | b |".
+    .replace(/\*\*/g, "")
+    .replace(/\[([^\]\n]+)\]\(https:\/\/[^)\s]+\)/g, "$1")
+    .replace(/\|\s*:?-{3,}:?\s*(?=\|)/g, "|")
+    .replace(/\s*\|\s*/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

@@ -1,6 +1,6 @@
-import { GA4_EVENT, TIKTOK_EVENT, toGa4Params, toMetaCustomData, toTikTokProperties, type TrackEvent, type TrackPayload } from "./events";
+import { GA4_EVENT, TIKTOK_EVENT, klaviyoSiteId, toGa4Params, toKlaviyoCalls, toMetaCustomData, toTikTokProperties, type KlaviyoCall, type TrackEvent, type TrackPayload } from "./events";
 
-/* track(event, payload): un evento de e-commerce hacia todos los pixeles configurados (Meta, TikTok, GA4).
+/* track(event, payload): un evento de e-commerce hacia todos los pixeles configurados (Meta, TikTok, GA4) y Klaviyo.
    Si los pixeles aún no cargan (se cargan afterInteractive) el evento queda en cola y el script de
    inicio la vacía. Sin pixeles configurados es un no-op (la cola se acota). Nunca lanza. */
 
@@ -13,6 +13,8 @@ type AnalyticsWindow = Window & {
   __alReady?: boolean;
   __alQueue?: Queued[];
   __alDispatch?: (q: Queued) => void;
+  klaviyo?: { push?: (call: KlaviyoCall) => void };
+  _klOnsite?: KlaviyoCall[];
 };
 
 const MAX_QUEUE = 30;
@@ -42,9 +44,29 @@ function dispatch({ event, payload }: Queued) {
   }
 }
 
+const KLAVIYO_ENABLED = klaviyoSiteId(process.env.NEXT_PUBLIC_KLAVIYO_SITE_ID) !== null;
+
+/** Klaviyo tiene su propia cola (`_klOnsite`), que klaviyo.js procesa al cargar: no depende de __alReady. */
+function dispatchKlaviyo(event: TrackEvent, payload: TrackPayload) {
+  if (!KLAVIYO_ENABLED) return;
+  const w = window as AnalyticsWindow;
+  try {
+    for (const call of toKlaviyoCalls(event, payload, window.location.origin)) {
+      if (w.klaviyo && typeof w.klaviyo.push === "function") w.klaviyo.push(call);
+      else {
+        const q = (w._klOnsite ??= []);
+        if (q.length < MAX_QUEUE) q.push(call);
+      }
+    }
+  } catch (e) {
+    console.warn("[track] klaviyo", e);
+  }
+}
+
 export function track(event: TrackEvent, payload: TrackPayload): void {
   if (typeof window === "undefined") return;
   const w = window as AnalyticsWindow;
+  dispatchKlaviyo(event, payload);
   registerDispatcher();
   if (w.__alReady) {
     dispatch({ event, payload });

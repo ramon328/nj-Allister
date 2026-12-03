@@ -4,10 +4,10 @@ export const SHOP = "https://allister-eyewear.com";
    vive en el CMS: src/features/cms (seed en defaults.ts, edición en /admin/contenido). */
 
 export const announcements = [
-  "Envío gratis por compras sobre $39.900",
-  "2x1 en anteojos de lectura magnéticos",
-  "40% OFF Colección Generación-A",
-  "20% dcto en Filtro Azul, automático en el carro",
+  "2x1 en toda la tienda · Hasta el 23 de diciembre",
+  "2x1 en anteojos · Combina colecciones",
+  "Agrega 2 al carrito y lleva gratis el de menor precio",
+  "Envío gratis a todo Chile",
 ];
 
 export type Collection = {
@@ -28,7 +28,7 @@ export const collections: Collection[] = [
     href: "/coleccion?c=luxe",
     img: "/assets/web/luxe.jpg",
     alt: "Pareja con anteojos de sol negros Allister, colección LUXE",
-    badge: "Envío gratis",
+    badge: "2x1",
     kicker: "Sol · 112 modelos",
     title: "LUXE",
     text: "Descubre el mundo sin reflejos. Lentes polarizados, marcos de acetato y detalles metálicos.",
@@ -38,7 +38,7 @@ export const collections: Collection[] = [
     href: "/coleccion?c=generacion-a",
     img: "/assets/web/hero-sol-sin-reflejos.jpg",
     alt: "Hombre con sombrero y anteojos de sol espejados naranja, colección Generación-A",
-    badge: "40% OFF",
+    badge: "2x1",
     badgeAccent: true,
     kicker: "Sol · 31 modelos",
     title: "Generación-A",
@@ -49,7 +49,7 @@ export const collections: Collection[] = [
     href: "/coleccion?c=filtro-azul",
     img: "/assets/web/hero-filtro-azul.jpg",
     alt: "Pareja leyendo un libro con anteojos de filtro azul",
-    badge: "20% OFF",
+    badge: "2x1",
     badgeAccent: true,
     kicker: "Óptico · 103 modelos",
     title: "Filtro Azul",
@@ -71,7 +71,7 @@ export const collections: Collection[] = [
     href: "/coleccion?c=oferta",
     img: "/assets/web/banner-ofertas-hombre-sombrero.jpg",
     alt: "Hombre con sombrero y anteojos espejados frente a máquinas de chicles amarillas",
-    badge: "Hasta 50%",
+    badge: "2x1",
     kicker: "Ofertas · 40 modelos",
     title: "Descuentos hasta 50% en todas las colecciones",
   },

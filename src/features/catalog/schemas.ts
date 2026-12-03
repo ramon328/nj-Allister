@@ -3,6 +3,8 @@ import { productOptionsSchema } from "./options";
 
 const optional = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : null));
 const httpsOrLocal = (v: string) => /^https:\/\/.+/.test(v) || /^\/assets\/.+/.test(v);
+/** Campo opcional que no se envía = undefined (no se actualiza); enviado vacío = null. */
+const keepOrClear = (max: number) => z.string().trim().max(max).optional().transform((v) => (v === undefined ? undefined : v || null));
 
 export const productSchema = z.object({
   sku: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9._-]{0,39}$/, "SKU: letras, números, punto o guion"),
@@ -12,7 +14,8 @@ export const productSchema = z.object({
   color_label: optional(60),
   color_hex: z.string().trim().optional().transform((v) => (v && v !== "#000000" ? v : null)).refine((v) => v === null || /^#[0-9a-fA-F]{6}$/.test(v), "Color hex"),
   kind: z.enum(["sol", "optico", "lectura"]),
-  description: optional(4000),
+  // Texto con formato (catalog/rich-text): las fichas de Shopify con tabla rondan 3.500 caracteres.
+  description: optional(12000),
   features: z.string().optional().transform((v) => (v ?? "").split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 12)),
   price_clp: z.coerce.number().int().min(0).max(9_999_999),
   compare_price_clp: z.coerce.number().int().min(0).max(9_999_999).optional().transform((v) => (v ? v : null)),
@@ -53,6 +56,11 @@ export const collectionSchema = z.object({
   badge: optional(30),
   sort: z.coerce.number().int().min(0).max(999).default(0),
   active: z.string().optional().transform((v) => v === "on"),
+  // 0018. Ausente (p. ej. el asistente, que no los envía) = no se tocan; vacío = se borran.
+  intro: keepOrClear(2000),
+  banner_url: keepOrClear(600).refine((v) => !v || httpsOrLocal(v), "URL https"),
+  seo_title: keepOrClear(120),
+  seo_description: keepOrClear(320),
 });
 
 export const settingsSchema = z.object({

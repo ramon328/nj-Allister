@@ -40,3 +40,33 @@ export function SiteImg({ src, alt, sizes, width = 2000, height = 2000, eager = 
 export function optimizedSrc(src: string, width: number) {
   return getImageProps({ src, alt: "", width, height: width, quality: 75 }).props.src;
 }
+
+type PictureProps = Omit<SiteImgProps, "style"> & {
+  /** Foto para celular (≤ 768 px). Vacía = la de escritorio con su punto focal. */
+  mobileSrc?: string;
+  /** Puntos focales ("60% 40%"); el de celular cae al de escritorio. */
+  focal?: string;
+  mobileFocal?: string;
+  /** `sizes` en celular (por defecto el mismo). */
+  mobileSizes?: string;
+  mobileWidth?: number;
+  mobileHeight?: number;
+};
+
+/**
+ * <picture> con recorte propio para celular: el navegador baja solo una de las dos fotos.
+ * Mismo <img> plano que SiteImg (CSS y GSAP iguales); los focales van en variables CSS
+ * (--focal / --focal-m) para que el recorte de celular tenga el suyo.
+ */
+export function SitePicture({ src, mobileSrc, alt, sizes, mobileSizes, width = 2000, height = 2000, mobileWidth = 1200, mobileHeight = 1600, eager = false, className, focal, mobileFocal }: PictureProps) {
+  const common = { alt, quality: 75, loading: eager ? ("eager" as const) : ("lazy" as const), fetchPriority: eager ? ("high" as const) : undefined };
+  const desk = getImageProps({ ...common, src, sizes, width, height, className }).props;
+  const mob = mobileSrc ? getImageProps({ ...common, src: mobileSrc, sizes: mobileSizes ?? sizes, width: mobileWidth, height: mobileHeight }).props : null;
+  const vars = { "--focal": focal || undefined, "--focal-m": (mobileSrc ? mobileFocal : mobileFocal || focal) || undefined } as CSSProperties;
+  return (
+    <picture style={{ display: "contents" }}>
+      {mob ? <source media="(max-width: 768px)" srcSet={mob.srcSet} sizes={mob.sizes} width={mobileWidth} height={mobileHeight} /> : null}
+      <img {...desk} alt={alt} className={[focal || mobileFocal ? "has-focal" : "", className].filter(Boolean).join(" ") || undefined} style={{ ...desk.style, ...vars }} />
+    </picture>
+  );
+}

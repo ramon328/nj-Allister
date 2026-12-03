@@ -43,6 +43,23 @@ export async function saveMailSender(_prev: FormState, formData: FormData): Prom
   return { status: "success", message: "Remitente guardado." };
 }
 
+/* ---------- proveedor (Gmail / Klaviyo) ---------- */
+
+const providerSchema = z.enum(["gmail", "klaviyo"], { message: "Elige Gmail o Klaviyo." });
+
+export async function saveMailProvider(_prev: FormState, formData: FormData): Promise<FormState> {
+  await assertAdmin();
+  const parsed = providerSchema.safeParse(formData.get("provider"));
+  if (!parsed.success) return { status: "error", fieldErrors: { provider: "Elige Gmail o Klaviyo." }, message: "Revisa el proveedor." };
+  const { error } = await createAdminClient().from("mail_settings").update({ provider: parsed.data }).eq("id", true);
+  if (error) {
+    console.error("[mail] proveedor", error.message);
+    return { status: "error", message: error.code === "42703" ? "Falta aplicar la migración 0024 (npm run db:migrate)." : "No se pudo guardar. Intenta de nuevo." };
+  }
+  revalidatePath(PATH);
+  return { status: "success", message: parsed.data === "klaviyo" ? "Listo: los correos al cliente saldrán por Klaviyo (con respaldo Gmail)." : "Listo: los correos al cliente saldrán por Gmail." };
+}
+
 /* ---------- plantillas ---------- */
 
 const copySchema = z.object({

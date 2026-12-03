@@ -21,7 +21,7 @@ const front = `
   <text x="70" y="452" font-family="${SERIES}" font-size="62" fill="${CREAM}">El nivel que</text>
   <text x="70" y="522" font-family="${SERIES}" font-size="62" fill="#d9aa6b">podemos lograr.</text>
   <line x1="70" y1="${H - 66}" x2="${W - 70}" y2="${H - 66}" stroke="rgba(244,239,231,.18)" stroke-width="1"/>
-  <text x="70" y="${H - 30}" font-family="${SERIES}" font-size="20" letter-spacing="5" fill="rgba(244,239,231,.66)">LISA · POLARIZADA · MAGNETICA</text>
+  <text x="70" y="${H - 30}" font-family="${SERIES}" font-size="20" letter-spacing="5" fill="rgba(244,239,231,.66)">FILTRO AZUL · POLARIZADA · MAGNÉTICA</text>
 </g>`;
 
 const back = `

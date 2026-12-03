@@ -9,6 +9,7 @@ import { BRAND, plainText, productTitle, truncate } from "@/features/seo/constan
 import type { CollectionView, OptionPresetRow, ProductOption, ProductRow } from "@/lib/supabase/database.types";
 import { createProduct, deleteProduct, setProductFlags, updateProduct, uploadProductPhotos } from "../actions";
 import { cleanOptions, OptionsEditor } from "./options-editor";
+import { RichText } from "./rich-text";
 
 type Neighbor = { id: string; name: string } | null;
 type Props = {
@@ -71,6 +72,7 @@ export function ProductForm({ product, collections, selected, presets = [], canD
   }
 
   const descRef = useRef<HTMLTextAreaElement>(null);
+  const [descPreview, setDescPreview] = useState(false);
   const [deleting, startDelete] = useTransition();
   const [deleteState, setDeleteState] = useState<FormState>(initialFormState);
   const [flagging, startFlag] = useTransition();
@@ -102,7 +104,7 @@ export function ProductForm({ product, collections, selected, presets = [], canD
   }
 
   /** Barra de formato mínima: el texto se guarda plano y la ficha lo convierte en viñetas y separadores. */
-  function format(kind: "bullet" | "rule") {
+  function format(kind: "bullet" | "rule" | "heading" | "bold" | "table") {
     const el = descRef.current;
     if (!el) return;
     const { selectionStart: a, selectionEnd: b, value } = el;
@@ -111,6 +113,15 @@ export function ProductForm({ product, collections, selected, presets = [], canD
       const start = value.lastIndexOf("\n", a - 1) + 1;
       const block = value.slice(start, b).split("\n").map((l) => (l.trim() ? `• ${l.replace(/^[•·\-–]\s*/, "")}` : l)).join("\n\n");
       next = value.slice(0, start) + block + value.slice(b);
+    } else if (kind === "heading") {
+      const start = value.lastIndexOf("\n", a - 1) + 1;
+      const line = value.slice(start).split("\n")[0];
+      next = value.slice(0, start) + (line.startsWith("## ") ? line.slice(3) : `## ${line}`) + value.slice(start + line.length);
+    } else if (kind === "bold") {
+      const sel = value.slice(a, b) || "texto";
+      next = `${value.slice(0, a)}**${sel}**${value.slice(b)}`;
+    } else if (kind === "table") {
+      next = `${value.slice(0, b).replace(/\s*$/, "")}\n\n| Columna 1 | Columna 2 |\n| --- | --- |\n| Dato | Detalle |\n| Dato | Detalle |\n\n${value.slice(b).replace(/^\s*/, "")}`;
     } else {
       next = `${value.slice(0, b)}\n\n__________\n\n${value.slice(b)}`;
     }
@@ -188,11 +199,20 @@ export function ProductForm({ product, collections, selected, presets = [], canD
                 <div className="rte__bar" role="toolbar" aria-label="Formato">
                   <button type="button" className="rte__btn" onClick={() => format("bullet")}><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="6" r="1.2" fill="currentColor" /><circle cx="4.5" cy="14" r="1.2" fill="currentColor" /><path d="M8 6h8M8 14h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>Viñetas</button>
                   <button type="button" className="rte__btn" onClick={() => format("rule")}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>Separador</button>
+                  <button type="button" className="rte__btn" onClick={() => format("heading")}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4v12M12 4v12M4 10h8M15 9l2-1v8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none" /></svg>Subtítulo</button>
+                  <button type="button" className="rte__btn" onClick={() => format("bold")}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4h5a3 3 0 0 1 0 6H6zM6 10h6a3 3 0 0 1 0 6H6z" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinejoin="round" /></svg>Negrita</button>
+                  <button type="button" className="rte__btn" onClick={() => format("table")}><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.5" fill="none" /><path d="M3 8h14M3 12h14M9 4v12" stroke="currentColor" strokeWidth="1.5" /></svg>Tabla</button>
+                  <button type="button" className={`rte__btn rte__btn--end${descPreview ? " is-on" : ""}`} aria-pressed={descPreview} onClick={() => setDescPreview((v) => !v)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z" stroke="currentColor" strokeWidth="1.5" fill="none" /><circle cx="10" cy="10" r="2.2" fill="currentColor" /></svg>Vista previa</button>
                 </div>
-                <textarea ref={descRef} id="description" name="description" rows={8} className={`input input--area${fe.description ? " is-invalid" : ""}`} value={description} onChange={(e) => setDescription(e.target.value)} aria-invalid={Boolean(fe.description)} aria-labelledby="desc-label" />
+                <textarea ref={descRef} id="description" name="description" rows={descPreview ? 6 : 10} className={`input input--area${fe.description ? " is-invalid" : ""}`} value={description} onChange={(e) => setDescription(e.target.value)} aria-invalid={Boolean(fe.description)} aria-labelledby="desc-label" />
+                {descPreview ? (
+                  <div className="rte__preview product__desc" aria-label="Vista previa de la descripción">
+                    {description.trim() ? <RichText text={description} /> : <p className="field-msg">La descripción está vacía.</p>}
+                  </div>
+                ) : null}
               </div>
               {fe.description ? <p className="field-msg field-msg--error" role="alert">{fe.description}</p> : null}
-              <p className="field-msg">Una línea en blanco separa párrafos. Las líneas con “•” se muestran como lista.</p>
+              <p className="field-msg">Una línea en blanco separa párrafos. “## ” al inicio = subtítulo, “•” = viñeta, **texto** = negrita. Tabla: líneas que empiezan con “|” (la línea “| --- |” marca el encabezado).</p>
             </div>
             <Field label="Destacados de la ficha (uno por línea)" name="features" error={fe.features}><Textarea name="features" rows={3} defaultValue={(product?.features ?? []).join("\n")} placeholder={"Polarizado\nUV 400"} /></Field>
           </Card>

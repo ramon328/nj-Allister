@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type DragEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useTransition, type DragEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Banner } from "@/components/ui";
 import { cn, formatDateTime } from "@/lib/format";
@@ -24,7 +24,7 @@ import {
 } from "../actions";
 import type { AdminFaq, AdminMenu, AdminRevision, AdminSection, EditorGlobals, EditorSection, PublishState } from "../queries";
 import { CMS_PAGES, MENU_KEYS, SECTION_DESCRIPTION, SECTION_LABEL, SETTINGS_GROUPS, type CmsPageKey, type CmsResult, type MenuData, type MenuKey, type PublishConflict, type SectionType, type SiteSettings } from "../schemas";
-import { EDITOR_SOURCE, isPreviewMessage, type EditorMessage, type PreviewTarget } from "../preview-protocol";
+import { EDITOR_SOURCE, isPreviewMessage, type EditorMessage, type PreviewOp, type PreviewTarget, type SectionAction } from "../preview-protocol";
 import { SECTION_FORMS, type Option } from "../ui/descriptors";
 import { ObjectEditor, type Errors } from "../ui/fields";
 import { LinkTargetsContext, type LinkTarget } from "../ui/link-picker";
@@ -37,7 +37,8 @@ import { AnnouncementEditor, FaqEditor, GroupForm, GROUP_FIELDS, type DocFaq } f
 /* Editor visual "Personalizar tienda" (estilo Shopify):
    - Barra lateral: páginas, Encabezado, secciones de la página (arrastrar, ojo, ⋯) y Pie de página.
    - Centro: la tienda real en un iframe con los BORRADORES (Draft Mode), escritorio/tablet/móvil.
-   - Cada cambio se autoguarda como borrador (~0,5 s) y la vista previa se refresca sola.
+   - Cada cambio se ve al tiro en la vista previa (parche optimista por postMessage), se autoguarda
+     como borrador en segundo plano (~0,6 s tras dejar de teclear) y luego el servidor re-pinta.
    - Deshacer/rehacer local; Publicar (con resumen y aviso si otro admin publicó) y Descartar. */
 
 type DocSection = { id: string; type: SectionType; data: unknown; visible: boolean; deleted: boolean };
@@ -60,7 +61,7 @@ const DEVICES: Array<{ key: Device; label: string; width: number | null }> = [
   { key: "mobile", label: "Celular", width: 390 },
 ];
 const PAGE_TYPES: Record<"home" | "inner", SectionType[]> = {
-  home: ["hero", "banner", "product_row", "category_tiles", "benefits", "editorial", "faq", "instagram", "text"],
+  home: ["hero", "banner", "product_row", "social_reels", "category_tiles", "benefits", "editorial", "faq", "instagram", "text"],
   inner: ["prose", "text", "banner", "benefits", "faq", "product_row", "category_tiles", "editorial", "instagram"],
 };
 
@@ -91,6 +92,48 @@ const toPublished = (g: EditorGlobals): Published => ({
   faqs: new Map(g.faqs.map((f) => [f.id, { isNew: f.isNew, data: f.published ? stable({ question: f.published.question, answer: f.published.answer, placements: f.published.placements, visible: f.published.visible }) : null, position: f.published?.position ?? 0 }])),
 });
 const toMeta = (sections: EditorSection[]) => new Map<string, Meta>(sections.map((s) => [s.id, { isNew: s.isNew, published: s.published, starts_at: s.starts_at, ends_at: s.ends_at }]));
+
+/** Claves que no son texto visible: no se buscan en la vista previa. */
+const NOT_TEXT = new Set(["href", "focal", "alt", "layout", "anchor", "source", "collection", "url", "starts_at", "ends_at"]);
+
+/** Hojas de texto que cambiaron entre dos valores (mismas rutas; lo agregado/quitado lo pinta el servidor). */
+function changedLeaves(a: unknown, b: unknown, key: string, out: Array<{ key: string; from: string; to: string }>) {
+  if (typeof a === "string" && typeof b === "string") {
+    if (a !== b) out.push({ key, from: a, to: b });
+  } else if (Array.isArray(a) && Array.isArray(b)) {
+    for (let i = 0; i < Math.min(a.length, b.length); i++) changedLeaves(a[i], b[i], key, out);
+  } else if (a && b && typeof a === "object" && typeof b === "object") {
+    for (const k of Object.keys(b)) changedLeaves((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], k, out);
+  }
+}
+function leafOps(a: unknown, b: unknown, scopes: PreviewTarget[], out: PreviewOp[]) {
+  const leaves: Array<{ key: string; from: string; to: string }> = [];
+  changedLeaves(a, b, "", leaves);
+  for (const l of leaves) {
+    if (NOT_TEXT.has(l.key)) continue;
+    for (const scope of scopes) out.push({ kind: l.key === "src" ? "src" : "text", scope, from: l.from, to: l.to });
+  }
+}
+const shown = (s: DocSection) => s.visible && !s.deleted;
+const orderOf = (d: Doc) => d.sections.filter(shown).map((s) => s.id);
+
+/** Lo que la vista previa puede cambiar al tiro entre dos documentos (el resto llega con el refresh). */
+function previewOps(prev: Doc, next: Doc): PreviewOp[] {
+  const ops: PreviewOp[] = [];
+  const before = new Map(prev.sections.map((s) => [s.id, s]));
+  for (const s of next.sections) {
+    const p = before.get(s.id);
+    if (!p) continue;
+    if (p.data !== s.data) leafOps(p.data, s.data, [{ kind: "section", id: s.id }], ops);
+    if (shown(p) !== shown(s)) ops.push({ kind: "visible", id: s.id, visible: shown(s) });
+  }
+  const order = orderOf(next);
+  if (order.join() !== orderOf(prev).join()) ops.push({ kind: "order", ids: order });
+  for (const k of MENU_KEYS) if (prev.menus[k] !== next.menus[k]) leafOps(prev.menus[k], next.menus[k], [{ kind: "group", group: k.startsWith("footer") ? "footer" : "header" }], ops);
+  for (const g of SETTINGS_GROUPS) if (prev.settings[g] !== next.settings[g]) leafOps(prev.settings[g], next.settings[g], [{ kind: "group", group: "header" }, { kind: "group", group: "footer" }], ops);
+  if (prev.announcement !== next.announcement) leafOps(prev.announcement, next.announcement, [{ kind: "group", group: "announcement" }], ops);
+  return ops;
+}
 
 /** Texto corto para la fila: título de la sección o cantidad de elementos. */
 function summary(s: DocSection): string {
@@ -149,13 +192,25 @@ export function ThemeEditor(props: ThemeEditorProps) {
   const [frameReady, setFrameReady] = useState(false);
   const previewSrc = `/api/admin/contenido/vista-previa?ruta=${encodeURIComponent(pageInfo.path)}`;
   const send = useCallback((m: EditorMessage) => frame.current?.contentWindow?.postMessage(m, window.location.origin), []);
-  const refreshPreview = useCallback(() => send({ source: EDITOR_SOURCE, type: "refresh" }), [send]);
+  /** `seq`: número del último cambio enviado a la vista previa; `savedSeq`: el último que ya está guardado. */
+  const seq = useRef(0);
+  const savedSeq = useRef(0);
+  const refreshPreview = useCallback(() => send({ source: EDITOR_SOURCE, type: "refresh", seq: savedSeq.current, order: orderOf(server.current) }), [send]);
+  /** Muestra el cambio al tiro en la vista previa, antes de guardarlo. */
+  const patchPreview = useCallback(
+    (prev: Doc, next: Doc) => {
+      const ops = previewOps(prev, next);
+      seq.current += 1;
+      if (ops.length) send({ source: EDITOR_SOURCE, type: "patch", seq: seq.current, ops });
+    },
+    [send],
+  );
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow || !isPreviewMessage(e.data)) return;
       if (e.data.type === "ready") setFrameReady(true);
-      else {
+      else if (e.data.type === "select") {
         const t: PreviewTarget = e.data.target;
         if (t.kind === "section") setSelection({ kind: "section", id: t.id });
         else if (t.group === "announcement") setSelection({ kind: "announcement" });
@@ -187,6 +242,8 @@ export function ThemeEditor(props: ThemeEditorProps) {
   /* ------------------------------------ autoguardado ------------------------------------ */
   const running = useRef(false);
   const again = useRef(false);
+  /** La vista previa debe re-pintarse aunque el guardado no cambie nada (sección recién agregada). */
+  const staleFrame = useRef(false);
   const timer = useRef<number | null>(null);
   const flushRef = useRef<() => Promise<void>>(async () => undefined);
 
@@ -197,6 +254,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
     }
     running.current = true;
     const target = present.current;
+    const targetSeq = seq.current;
     const base = server.current;
     const baseById = new Map(base.sections.map((s) => [s.id, s]));
     const nextErrors: Record<string, Errors> = {};
@@ -219,7 +277,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
           const b = baseById.get(s.id);
           if (!b) return;
           const a = acked.get(s.id)!;
-          if (stable(s.data) !== stable(b.data)) note(await saveSectionDraft(s.id, s.data), s.id, () => { a.data = s.data; });
+          if (stable(s.data) !== stable(b.data)) note(await saveSectionDraft(s.id, s.data, s.type), s.id, () => { a.data = s.data; });
           if (s.visible !== b.visible) note(await setSectionVisible(s.id, s.visible), s.id, () => { a.visible = s.visible; });
           if (s.deleted !== b.deleted) note(await setSectionDeleted(s.id, s.deleted), s.id, () => { a.deleted = s.deleted; });
         }),
@@ -276,7 +334,11 @@ export function ThemeEditor(props: ThemeEditorProps) {
     }
     setErrors(nextErrors);
     setStatus(failed ? "error" : invalid ? "invalid" : "saved");
-    if (changed) refreshPreview();
+    savedSeq.current = targetSeq;
+    if (changed || staleFrame.current) {
+      staleFrame.current = false;
+      refreshPreview();
+    }
     running.current = false;
     if (again.current) {
       again.current = false;
@@ -287,11 +349,14 @@ export function ThemeEditor(props: ThemeEditorProps) {
     flushRef.current = flush;
   }, [flush]);
 
-  /** Clics (ocultar, ordenar, deshacer…) se guardan al tiro; al teclear se espera una pausa corta. */
+  /** Clics (ocultar, ordenar, deshacer…) se guardan al tiro; al teclear se espera una pausa (la vista previa ya cambió). */
   const schedule = useCallback((typing = false) => {
     setStatus("saving");
     if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void flush(), typing ? 350 : 0);
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      void flush();
+    }, typing ? 600 : 0);
   }, [flush]);
 
   /** Aplica un cambio (con historial). `coalesce` agrupa tecleo seguido en un solo paso de deshacer. */
@@ -301,31 +366,30 @@ export function ThemeEditor(props: ThemeEditorProps) {
       const merge = coalesce && lastEdit.current?.key === coalesce && now - lastEdit.current.at < 1200;
       lastEdit.current = coalesce ? { key: coalesce, at: now } : null;
       setHist((h) => ({ past: merge ? h.past : [...h.past.slice(-80), h.present], present: next, future: [] }));
+      patchPreview(present.current, next);
       present.current = next;
       schedule(Boolean(coalesce));
     },
-    [schedule],
+    [schedule, patchPreview],
   );
   const undo = useCallback(() => {
-    setHist((h) => {
-      if (!h.past.length) return h;
-      const prev = h.past[h.past.length - 1];
-      present.current = prev;
-      return { past: h.past.slice(0, -1), present: prev, future: [h.present, ...h.future] };
-    });
+    if (!hist.past.length) return;
+    const prev = hist.past[hist.past.length - 1];
+    setHist({ past: hist.past.slice(0, -1), present: prev, future: [hist.present, ...hist.future] });
+    patchPreview(present.current, prev);
+    present.current = prev;
     lastEdit.current = null;
     schedule();
-  }, [schedule]);
+  }, [hist, schedule, patchPreview]);
   const redo = useCallback(() => {
-    setHist((h) => {
-      if (!h.future.length) return h;
-      const next = h.future[0];
-      present.current = next;
-      return { past: [...h.past, h.present], present: next, future: h.future.slice(1) };
-    });
+    if (!hist.future.length) return;
+    const next = hist.future[0];
+    setHist({ past: [...hist.past, hist.present], present: next, future: hist.future.slice(1) });
+    patchPreview(present.current, next);
+    present.current = next;
     lastEdit.current = null;
     schedule();
-  }, [schedule]);
+  }, [hist, schedule, patchPreview]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -360,6 +424,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
       }
       server.current = fresh;
       present.current = fresh;
+      savedSeq.current = seq.current;
       setHist({ past: [], present: fresh, future: [] });
       setMeta(toMeta(r.data.sections));
       setPublishedMenus(Object.fromEntries(r.data.menus.map((m) => [m.key, m.published])) as Record<MenuKey, MenuData>);
@@ -373,13 +438,22 @@ export function ThemeEditor(props: ThemeEditorProps) {
     [page, refreshPreview],
   );
   useEffect(() => {
-    const onFocus = () => void reload();
+    // Volver del iframe también dispara "focus": sin este freno cada clic en la vista previa pedía
+    // el estado completo al servidor, y esa acción hacía fila delante del autoguardado.
+    let last = Date.now();
+    const busySaving = () => running.current || timer.current !== null;
+    const onFocus = () => {
+      if (Date.now() - last < 15_000 || busySaving()) return;
+      last = Date.now();
+      void reload();
+    };
+    const onChanged = () => void reload();
     window.addEventListener("focus", onFocus);
-    window.addEventListener("cms:changed", onFocus);
-    const iv = window.setInterval(() => { if (document.visibilityState === "visible") void reload(); }, 20_000);
+    window.addEventListener("cms:changed", onChanged);
+    const iv = window.setInterval(() => { if (document.visibilityState === "visible" && !busySaving()) void reload(); }, 20_000);
     return () => {
       window.removeEventListener("focus", onFocus);
-      window.removeEventListener("cms:changed", onFocus);
+      window.removeEventListener("cms:changed", onChanged);
       window.clearInterval(iv);
     };
   }, [reload]);
@@ -453,6 +527,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
     const list = [...present.current.sections];
     const at = afterId ? list.findIndex((x) => x.id === afterId) + 1 : list.length;
     list.splice(at > 0 ? at : list.length, 0, ds);
+    staleFrame.current = true;
     commit({ ...present.current, sections: list });
     setSelection({ kind: "section", id: s.id });
   };
@@ -484,9 +559,27 @@ export function ThemeEditor(props: ThemeEditorProps) {
     setNotice({ tone: "info", text: "Sección eliminada del borrador. Usa Deshacer si fue un error." });
   };
 
+  // Barrita flotante de la vista previa: duplicar, ocultar/mostrar o eliminar la sección elegida.
+  const onSectionAction = useEffectEvent((id: string, action: SectionAction) => {
+    const s = present.current.sections.find((x) => x.id === id && !x.deleted);
+    if (!s || busy) return;
+    if (action === "duplicate") duplicate(id);
+    else if (action === "toggle") updateSection(id, { visible: !s.visible });
+    else remove(id);
+  });
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow || !isPreviewMessage(e.data)) return;
+      if (e.data.type === "action") onSectionAction(e.data.id, e.data.action);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
   const doPublish = (force: boolean) =>
     startBusy(async () => {
       if (timer.current) window.clearTimeout(timer.current);
+      timer.current = null;
       await flush();
       if (docKey(present.current) !== docKey(server.current)) {
         setConfirm(null);
@@ -502,6 +595,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
   const doDiscard = () =>
     startBusy(async () => {
       if (timer.current) window.clearTimeout(timer.current);
+      timer.current = null;
       const r = await discardPage(page);
       setConfirm(null);
       if (!r.ok) return setNotice({ tone: "error", text: r.message });
@@ -520,33 +614,45 @@ export function ThemeEditor(props: ThemeEditorProps) {
       <div className="teditor" data-testid="theme-editor">
         <header className="tbar">
           <div className="tbar__start">
-            <a href="/admin" className="tbar__exit" aria-label="Salir del editor y volver al panel">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-              <span>Salir</span>
+            <a href="/admin" className="ticon tbar__exit" aria-label="Salir del editor y volver al panel" title="Salir">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5" /><path d="m14 8-4 4 4 4M10 12h10" /></svg>
             </a>
+          </div>
+          <div className="tbar__center">
+            <span className="tbar__theme">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 10h16M10 10v10" /></svg>
+              Allister Eyewear
+              <span className="tbar__live">Activo</span>
+            </span>
             <label className="tbar__page">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1Z" /></svg>
               <span className="sr-only">Página que estás editando</span>
               <select value={page} onChange={(e) => router.push(`/admin/contenido/editor?pagina=${e.target.value}`)} aria-label="Página que estás editando">
                 {CMS_PAGES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
               </select>
             </label>
           </div>
-          <div className="tbar__devices" role="group" aria-label="Tamaño de la vista previa">
-            {DEVICES.map((d) => (
-              <button key={d.key} type="button" className={cn("tdev", device === d.key && "is-on")} aria-pressed={device === d.key} title={d.label} onClick={() => setDevice(d.key)}>
-                <DeviceIcon device={d.key} />
-                <span className="sr-only">{d.label}</span>
-              </button>
-            ))}
-          </div>
           <div className="tbar__end">
+            <span className={cn("tstatus", `is-${status}`)} role="status" data-testid="save-status">{statusLabel}</span>
+            <div className="tbar__devices" role="group" aria-label="Tamaño de la vista previa">
+              {DEVICES.map((d) => (
+                <button key={d.key} type="button" className={cn("tdev", device === d.key && "is-on")} aria-pressed={device === d.key} title={d.label} onClick={() => setDevice(d.key)}>
+                  <DeviceIcon device={d.key} />
+                  <span className="sr-only">{d.label}</span>
+                </button>
+              ))}
+            </div>
             <span className="tbar__hist">
               <button type="button" className="ticon" onClick={undo} disabled={!hist.past.length} title="Deshacer (⌘Z)" aria-label="Deshacer"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg></button>
               <button type="button" className="ticon" onClick={redo} disabled={!hist.future.length} title="Rehacer (⇧⌘Z)" aria-label="Rehacer"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h3" /></svg></button>
             </span>
-            <span className={cn("tstatus", `is-${status}`)} role="status" data-testid="save-status">{statusLabel}</span>
-            <a className="tbar__link" href={previewSrc} target="_blank" rel="noopener" title="Abre la vista previa en una pestaña nueva">Ver en pestaña</a>
-            <button type="button" className="tbtn tbtn--ghost" disabled={busy || !changes.length} onClick={() => setConfirm({ kind: "discard" })}>Descartar</button>
+            <details className="tbar__more">
+              <summary className="ticon" aria-label="Más acciones" title="Más acciones"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="18" cy="12" r="1" /></svg></summary>
+              <div className="tmenu-pop" role="menu">
+                <a role="menuitem" href={previewSrc} target="_blank" rel="noopener">Ver en pestaña nueva</a>
+                <button role="menuitem" type="button" className="is-danger" disabled={busy || !changes.length} onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); setConfirm({ kind: "discard" }); }}>Descartar cambios</button>
+              </div>
+            </details>
             <button type="button" className="tbtn" disabled={busy || !changes.length || status === "saving"} onClick={() => setConfirm({ kind: "publish" })}>
               Publicar{changes.length ? <span className="tbtn__count">{changes.length}</span> : null}
             </button>

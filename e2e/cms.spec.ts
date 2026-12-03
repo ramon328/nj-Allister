@@ -184,7 +184,8 @@ test.describe("CMS: panel", () => {
 
     const discardAll = async () => {
       if (!(await publishBtn.isEnabled())) return;
-      await page.getByRole("button", { name: "Descartar", exact: true }).click();
+      await page.getByLabel("Más acciones").click();
+      await page.getByRole("menuitem", { name: "Descartar cambios" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Descartar cambios" }).click();
       await expect(publishBtn).toBeDisabled({ timeout: 20_000 });
     };

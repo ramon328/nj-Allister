@@ -6,7 +6,7 @@ export const brand = {
   org: "Allister Eyewear",
   tagline: "El nivel que podemos lograr.",
   eyebrow: "Anteojos de autor",
-  lines: "Polarizada · Magnética",
+  lines: "Filtro azul · Polarizada · Magnética",
   phoneE164: "+56950006843",
   phonePretty: "+56 9 5000 6843",
   whatsapp: "https://wa.me/56950006843",

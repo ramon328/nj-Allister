@@ -24,6 +24,9 @@ import { clp, findProducts, imageUrlSchema, isNextRedirect, KIND_LABEL, maskEmai
 import { rateAllow } from "./guard";
 import { applyPreset } from "@/features/catalog/presets";
 import { resolveOrderId } from "./tools-read";
+import { savePromotion } from "@/features/promotions/actions";
+import { chileLocalToIso, isoToChileLocal } from "@/features/promotions/schemas";
+import type { PromotionRow } from "@/lib/supabase/database.types";
 
 /** Tope por acción masiva. */
 export const MAX_BULK = 200;
@@ -582,6 +585,125 @@ const editarDescuento = defineWrite({
   },
 });
 
+/* --------------------------- promociones automáticas --------------------------- */
+
+const promotionPayload = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  label: z.string(),
+  type: z.enum(["buy_x_get_y", "percent_collection"]),
+  buy_qty: z.number().int(),
+  free_qty: z.number().int(),
+  percent: z.number().int().nullable(),
+  active: z.boolean(),
+  starts_at: z.string(),
+  ends_at: z.string().nullable(),
+  applies_to: z.enum(["all", "collections", "kinds"]),
+  collection_ids: z.array(z.string()),
+  kinds: z.array(z.enum(["sol", "optico", "lectura"])),
+  combinable_with_codes: z.boolean(),
+  priority: z.number().int(),
+  updated_at: z.string(),
+});
+type PromotionPayload = z.infer<typeof promotionPayload>;
+
+const toPromotionPayload = (p: PromotionRow): PromotionPayload => ({
+  id: p.id, name: p.name, label: p.label, type: p.type, buy_qty: p.buy_qty, free_qty: p.free_qty, percent: p.percent, active: p.active,
+  starts_at: p.starts_at, ends_at: p.ends_at, applies_to: p.applies_to, collection_ids: p.collection_ids, kinds: p.kinds,
+  combinable_with_codes: p.combinable_with_codes, priority: p.priority, updated_at: p.updated_at,
+});
+
+async function loadPromotion(ref: string): Promise<PromotionRow | null | "ambiguous"> {
+  const supabase = await createClient();
+  const r = ref.trim();
+  if (z.string().uuid().safeParse(r).success) {
+    const { data } = await supabase.from("promotions").select("*").eq("id", r).maybeSingle();
+    return data;
+  }
+  const { data } = await supabase.from("promotions").select("*").or(`name.ilike.${r.replace(/[%,()*]/g, "")},label.ilike.${r.replace(/[%,()*]/g, "")}`);
+  if (!data?.length) return null;
+  return data.length > 1 ? "ambiguous" : data[0];
+}
+
+const promotionFormData = (p: PromotionPayload) =>
+  toFormData({
+    id: p.id, name: p.name, label: p.label, type: p.type, buy_qty: p.buy_qty, free_qty: p.free_qty, percent: p.percent,
+    starts_at: isoToChileLocal(p.starts_at), ends_at: p.ends_at ? isoToChileLocal(p.ends_at) : null, applies_to: p.applies_to,
+    collection_ids: p.collection_ids, kinds: p.kinds, combinable_with_codes: p.combinable_with_codes, priority: p.priority, active: p.active,
+  });
+
+const fmtCl = (iso: string | null) => (iso ? new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", dateStyle: "short", timeStyle: "short" }) : "Sin término");
+/** "2026-12-31" → fin de ese día en Chile; "2026-12-31T20:00" → esa hora de Chile. */
+const clDateArg = z.string().regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/, "AAAA-MM-DD o AAAA-MM-DDTHH:MM (hora Chile)");
+const clToIso = (v: string, endOfDay: boolean) => chileLocalToIso(v.includes("T") ? v : `${v}T${endOfDay ? "23:59:59" : "00:00"}`);
+
+function promotionRows(b: PromotionPayload, a: PromotionPayload) {
+  const rows: Array<{ label: string; before?: string | null; after: string }> = [];
+  const add = (label: string, x: string, y: string) => { if (x !== y) rows.push({ label, before: x, after: y }); };
+  add("Nombre", b.name, a.name);
+  add("Etiqueta", b.label, a.label);
+  const regla = (p: PromotionPayload) => (p.type === "buy_x_get_y" ? `Lleva ${p.buy_qty}, ${p.free_qty} gratis` : `${p.percent ?? 0}%`);
+  add("Regla", regla(b), regla(a));
+  add("Comienza", fmtCl(b.starts_at), fmtCl(a.starts_at));
+  add("Termina", fmtCl(b.ends_at), fmtCl(a.ends_at));
+  add("Se suma a códigos", yesNo(b.combinable_with_codes), yesNo(a.combinable_with_codes));
+  add("Prioridad", String(b.priority), String(a.priority));
+  add("Activa", yesNo(b.active), yesNo(a.active));
+  return rows;
+}
+
+const editarPromocion = defineWrite({
+  name: "editar_promocion",
+  description: "PROPONE cambiar una promoción automática existente (p. ej. el 2x1): activarla/desactivarla, fechas (hora Chile), si se suma a códigos, etiqueta, nombre, prioridad o la regla (lleva/gratis o %). Usa ver_promociones para el id. El usuario debe confirmar.",
+  schema: z.object({
+    promocion: z.string().trim().min(1).max(100).describe("id, nombre o etiqueta (p. ej. 2x1)"),
+    activa: z.boolean().optional(),
+    comienza: clDateArg.optional(),
+    termina: clDateArg.nullable().optional().describe("null = sin término; solo fecha = hasta las 23:59:59 de ese día"),
+    combinable_con_codigos: z.boolean().optional(),
+    nombre: z.string().trim().min(2).max(80).optional(),
+    etiqueta: z.string().trim().min(1).max(40).optional(),
+    prioridad: z.number().int().min(-100).max(100).optional(),
+    lleva: z.number().int().min(2).max(10).optional(),
+    gratis: z.number().int().min(1).max(9).optional(),
+    porcentaje: z.number().int().min(1).max(90).optional(),
+  }),
+  payload: z.object({ before: promotionPayload, after: promotionPayload }),
+  prepare: async (a) => {
+    const found = await loadPromotion(a.promocion);
+    if (found === "ambiguous") return { error: `Hay varias promociones que coinciden con "${a.promocion}". Usa el id (ver_promociones).` };
+    if (!found) return { error: `No encontré la promoción "${a.promocion}". Revisa ver_promociones.` };
+    const before = toPromotionPayload(found);
+    const starts = a.comienza ? clToIso(a.comienza, false) : before.starts_at;
+    const ends = a.termina === undefined ? before.ends_at : a.termina === null ? null : clToIso(a.termina, true);
+    if (!starts || (a.termina && !ends)) return { error: "Fecha inválida." };
+    const after: PromotionPayload = {
+      ...before,
+      name: a.nombre ?? before.name,
+      label: a.etiqueta ?? before.label,
+      active: a.activa ?? before.active,
+      starts_at: starts,
+      ends_at: ends,
+      combinable_with_codes: a.combinable_con_codigos ?? before.combinable_with_codes,
+      priority: a.prioridad ?? before.priority,
+      buy_qty: a.lleva ?? before.buy_qty,
+      free_qty: a.gratis ?? before.free_qty,
+      percent: a.porcentaje ?? before.percent,
+    };
+    if (after.ends_at && Date.parse(after.ends_at) <= Date.parse(after.starts_at)) return { error: "La fecha de término debe ser posterior al inicio." };
+    if (after.type === "buy_x_get_y" && after.free_qty >= after.buy_qty) return { error: "Las unidades gratis deben ser menos que las que se llevan." };
+    const rows = promotionRows(before, after);
+    if (!rows.length) return { error: "No hay cambios." };
+    return { summary: `Editar la promoción ${after.label} (${after.name})`, preview: [{ kind: "fields", rows }], payload: { before, after } };
+  },
+  execute: async ({ before, after }) => {
+    const cur = await loadPromotion(before.id);
+    if (!cur || cur === "ambiguous") return { ok: false, message: "La promoción ya no existe." };
+    if (cur.updated_at !== before.updated_at) return { ok: false, message: "La promoción cambió desde la propuesta. Pide una propuesta nueva." };
+    return fromFormState(await savePromotion(initialFormState, promotionFormData(after)), `Promoción ${after.label} actualizada.`);
+  },
+});
+
 const desactivarDescuento = defineWrite({
   name: "desactivar_descuento",
   description: "PROPONE desactivar un código de descuento (no se borra). El usuario debe confirmar.",
@@ -923,6 +1045,7 @@ export const writeTools = [
   crearDescuento,
   editarDescuento,
   desactivarDescuento,
+  editarPromocion,
   cambiarAnuncios,
   cambiarEnvio,
   cambiarBanner,

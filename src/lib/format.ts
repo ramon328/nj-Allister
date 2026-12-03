@@ -13,3 +13,6 @@ export const slugify = (s: string) =>
 export const pctOff = (price: number, compare: number | null) => (compare && compare > price ? Math.round((1 - price / compare) * 100) : 0);
 
 export const cn = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
+
+/** "Envío gratis desde $39.900", o "Envío gratis a todo Chile" si el mínimo es 0 (envío gratis siempre). */
+export const freeShippingLabel = (min: number) => (min > 0 ? `Envío gratis desde ${formatCLP(min)}` : "Envío gratis a todo Chile");

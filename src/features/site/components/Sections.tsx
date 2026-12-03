@@ -1,6 +1,7 @@
 import { collections, type Collection } from "../data";
 import { ArrowIcon, Button, LinkUnderline } from "./ui";
-import { SiteImg } from "./site-img";
+import { SiteImg, SitePicture } from "./site-img";
+import { HeroCarousel } from "./hero-carousel";
 import { ProductCard } from "@/features/catalog/ui/product-card";
 import type { ProductCard as Card } from "@/features/catalog/queries";
 import type { CollectionView } from "@/lib/supabase/database.types";
@@ -30,33 +31,87 @@ export type ShopTerms = { shipping: number; freeShippingMin: number };
 const Title = ({ title, em }: { title: string; em?: string }) => <>{title}{em ? <> <em>{em}</em></> : null}</>;
 
 /* ------------------------------------------------------------------------
-   Hero — oferta concreta + 2 CTAs, una sola imagen (LCP rápido)
+   Hero — oferta concreta + CTAs. Con diapositivas extra pasa a carrusel
+   (la primera con prioridad de red alta = LCP; el resto en diferido).
    ------------------------------------------------------------------------ */
-export function Hero({ data, vars }: { data: HeroData; vars: TokenVars }) {
+type HeroSlideView = {
+  image: HeroData["image"];
+  image_mobile: HeroData["image_mobile"];
+  offer: string;
+  title: string;
+  title_em: string;
+  lead: string;
+  ctas: Array<{ label: string; href: string; variant: "light" | "ghost-light" }>;
+};
+
+function HeroSlideBody({ s, first }: { s: HeroSlideView; first: boolean }) {
+  const Heading = first ? "h1" : "h2";
   return (
-    <section className="hero" id="hero">
+    <>
       <div className="hero__media">
-        <SiteImg
-          src={data.image.src}
-          alt={data.image.alt}
+        <SitePicture
+          src={s.image.src}
+          mobileSrc={s.image_mobile.src || undefined}
+          alt={s.image.alt}
           sizes="100vw"
-          eager
-          style={data.image.focal ? { objectPosition: data.image.focal } : undefined}
+          width={2560}
+          height={1440}
+          mobileWidth={1170}
+          mobileHeight={1560}
+          eager={first}
+          focal={s.image.focal}
+          mobileFocal={s.image_mobile.focal}
         />
       </div>
       <div className="hero__content">
-        {data.offer ? <p className="hero__offer">{fill(data.offer, vars)}</p> : null}
-        <h1 className="hero__title">
-          <span className="line">{data.title}</span>
-          {data.title_em ? <span className="line"><em>{data.title_em}</em></span> : null}
-        </h1>
-        {data.lead ? <p className="hero__lead">{data.lead}</p> : null}
-        {data.ctas.length ? (
+        {s.offer ? <p className="hero__offer">{s.offer}</p> : null}
+        <Heading className="hero__title">
+          <span className="line">{s.title}</span>
+          {s.title_em ? <span className="line"><em>{s.title_em}</em></span> : null}
+        </Heading>
+        {s.lead ? <p className="hero__lead">{s.lead}</p> : null}
+        {s.ctas.length ? (
           <div className="hero__cta">
-            {data.ctas.map((c, i) => <Button key={i} href={c.href} variant={c.variant}>{fillOr(c.label, vars, c.fallback_label)}</Button>)}
+            {s.ctas.map((c, i) => <Button key={i} href={c.href} variant={c.variant}>{c.label}</Button>)}
           </div>
         ) : null}
       </div>
+    </>
+  );
+}
+
+export function Hero({ data, vars }: { data: HeroData; vars: TokenVars }) {
+  const views: HeroSlideView[] = [
+    {
+      image: data.image,
+      image_mobile: data.image_mobile,
+      offer: fill(data.offer, vars),
+      title: data.title,
+      title_em: data.title_em,
+      lead: data.lead,
+      ctas: data.ctas.map((c) => ({ label: fillOr(c.label, vars, c.fallback_label), href: c.href, variant: c.variant })),
+    },
+    ...data.slides.map((sl) => ({
+      image: sl.image,
+      image_mobile: sl.image_mobile,
+      offer: fill(sl.offer, vars),
+      title: sl.title,
+      title_em: sl.title_em,
+      lead: sl.lead,
+      ctas: sl.cta_label && sl.cta_href ? [{ label: sl.cta_label, href: sl.cta_href, variant: "light" as const }] : [],
+    })),
+  ];
+  if (views.length === 1) {
+    return (
+      <section className="hero" id="hero">
+        <HeroSlideBody s={views[0]} first />
+      </section>
+    );
+  }
+  const labels = views.map((v, i) => `${i + 1} de ${views.length}: ${[v.title, v.title_em].filter(Boolean).join(" ")}`);
+  return (
+    <section className="hero hero--slides" id="hero" aria-roledescription="carrusel" aria-label="Destacados de Allister">
+      <HeroCarousel slides={views.map((v, i) => <HeroSlideBody key={i} s={v} first={i === 0} />)} labels={labels} />
     </section>
   );
 }
@@ -144,13 +199,76 @@ export function ProductRow({ id, data, vars, products }: { id: string; data: Pro
 }
 
 /* ------------------------------------------------------------------------
-   Banner de temporada — foto a sangre con CTA
+   Banner — tres diseños:
+   overlay  foto a sangre con título y botón (temporada)
+   poster   la imagen ya trae el texto (campaña): se ve completa, sin recorte; el título queda para lectores
+   duo      dos tarjetas lado a lado (p. ej. Ofertas + un modelo)
    ------------------------------------------------------------------------ */
-export function SeasonBanner({ id, data }: { id: string; data: BannerData }) {
+export function SeasonBanner({ id, data, lead = false }: { id: string; data: BannerData; lead?: boolean }) {
+  if (data.layout === "poster") {
+    return (
+      <section className={`poster ${lead ? "poster--lead" : ""}`} aria-labelledby={`${id}-title`}>
+        <a href={data.cta.href} className="poster__link">
+          <h2 className="sr-only" id={`${id}-title`}>{data.title}{data.title_em ? ` ${data.title_em}` : ""}{data.text ? `. ${data.text}` : ""}</h2>
+          <SitePicture
+            src={data.image.src}
+            mobileSrc={data.image_mobile.src || undefined}
+            alt={data.image.alt}
+            sizes="100vw"
+            width={2880}
+            height={1260}
+            mobileWidth={1170}
+            mobileHeight={1744}
+            eager={lead}
+            className="poster__img"
+          />
+          <span className="btn btn--dark poster__cta">
+            <span>{data.cta.label}</span>
+            <i className="btn__icon"><ArrowIcon /></i>
+          </span>
+        </a>
+      </section>
+    );
+  }
+  if (data.layout === "duo") {
+    const cards = [
+      { image: data.image, title: data.title, em: data.title_em, text: data.text, label: data.cta.label, href: data.cta.href },
+      { image: data.side.image, title: data.side.title, em: data.side.title_em, text: data.side.text, label: data.side.cta_label, href: data.side.cta_href },
+    ];
+    return (
+      <section className="section section--tight duo" aria-labelledby={`${id}-title`}>
+        <div className="container duo__grid">
+          {cards.map((c, i) => {
+            const inner = (
+              <>
+                <figure className="duo__media">
+                  <SiteImg src={c.image.src} alt={c.image.alt} sizes="(max-width: 768px) 100vw, 50vw" width={1600} height={1200} style={c.image.focal ? { objectPosition: c.image.focal } : undefined} />
+                </figure>
+                <div className="duo__text">
+                  {c.em ? <p className="duo__kicker">{c.em}</p> : null}
+                  <h2 className="h2 duo__title" id={i === 0 ? `${id}-title` : undefined}>{c.title}</h2>
+                  {c.text ? <p className="duo__lead">{c.text}</p> : null}
+                  {c.label ? <span className="btn btn--light duo__cta"><span>{c.label}</span><i className="btn__icon"><ArrowIcon /></i></span> : null}
+                </div>
+              </>
+            );
+            return c.href ? <a key={i} href={c.href} className="duo__card">{inner}</a> : <div key={i} className="duo__card">{inner}</div>;
+          })}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="zoom" aria-labelledby={`${id}-title`}>
       <figure className="zoom__media">
-        <SiteImg src={data.image.src} alt={data.image.alt} sizes="100vw" style={data.image.focal ? { objectPosition: data.image.focal } : undefined} />
+        <SitePicture
+          src={data.image.src}
+          mobileSrc={data.image_mobile.src || undefined}
+          alt={data.image.alt}
+          sizes="100vw"
+          focal={data.image.focal}
+          mobileFocal={data.image_mobile.focal}
+        />
       </figure>
       <div className="zoom__text">
         <h2 className="h2" id={`${id}-title`}>{data.title}{data.title_em ? <><br /><em>{data.title_em}</em></> : null}</h2>
@@ -179,6 +297,15 @@ const icons = {
   ),
   chat: (
     <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round"><path d="M5 26l1.7-5A10.5 10.5 0 1 1 11 25.2L5 26z" /></svg>
+  ),
+  polarized: (
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round"><path d="M3 13h26M5 13c0 5 1.5 7.5 5 7.5s5-2.5 5-7.5M17 13c0 5 1.5 7.5 5 7.5s5-2.5 5-7.5M15 14.5c.6-.5 1.4-.5 2 0" /><path d="M7.5 16.5l3-2.5M8.5 19l4-3.5M19.5 16.5l3-2.5M20.5 19l4-3.5" strokeWidth="0.9" /></svg>
+  ),
+  design: (
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6h14l5 7-12 13L4 13z" /><path d="M4 13h24M12.5 6 16 26M19.5 6 16 26M9 6l3.5 7L16 6l3.5 7L23 6" /></svg>
+  ),
+  case: (
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round"><path d="M4 14c0-3.3 2.7-5 6-5h12c3.3 0 6 1.7 6 5v6c0 2.2-1.8 4-4 4H8c-2.2 0-4-1.8-4-4z" /><path d="M4 16h24M14 16v2.5h4V16" /></svg>
   ),
 };
 
