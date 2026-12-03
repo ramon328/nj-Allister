@@ -2,6 +2,7 @@ import { collections, type Collection } from "../data";
 import { ArrowIcon, Button, LinkUnderline } from "./ui";
 import { SiteImg, SitePicture } from "./site-img";
 import { HeroCarousel } from "./hero-carousel";
+import { InstallApp } from "./install-app";
 import { ProductCard } from "@/features/catalog/ui/product-card";
 import type { ProductCard as Card } from "@/features/catalog/queries";
 import type { CollectionView } from "@/lib/supabase/database.types";
@@ -447,6 +448,7 @@ export function Footer({ site, menus }: { site: SiteSettings; menus: Menus }) {
               {socials.facebook ? <a href={socials.facebook} aria-label="Facebook"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z" /></svg></a> : null}
               <a href={wa} aria-label="WhatsApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round"><path d="M4 20l1.3-3.8A8.5 8.5 0 1 1 8.4 19L4 20z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2L9 9.5z" /></svg></a>
             </div>
+            <InstallApp />
           </div>
           {(["footer_1", "footer_2"] as const).map((k) =>
             menus[k].items.length ? (
