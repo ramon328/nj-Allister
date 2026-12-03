@@ -114,6 +114,15 @@ export const TOOL_LABELS: Record<string, string> = {
   ver_meta: "Ver Meta (anuncios e Instagram)",
   ver_calendario: "Ver calendario de Instagram",
   programar_post: "Programar post de Instagram",
+  ver_clientes: "Ver clientes",
+  ver_cliente: "Ver cliente",
+  nota_cliente: "Nota de cliente",
+  coleccion_productos: "Productos de una colección",
+  crear_coleccion: "Crear colección",
+  eliminar_producto: "Borrar producto",
+  agregar_seccion: "Agregar sección",
+  duplicar_o_eliminar_seccion: "Duplicar o eliminar sección",
+  editar_seo: "SEO de la tienda",
 };
 
 export const toolLabel = (name: string) => TOOL_LABELS[name] ?? name;
