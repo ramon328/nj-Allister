@@ -185,6 +185,9 @@ export function ThemeEditor(props: ThemeEditorProps) {
   const [notice, setNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
   const [library, setLibrary] = useState(false);
   const [confirm, setConfirm] = useState<null | { kind: "publish" } | { kind: "conflict"; conflict: PublishConflict } | { kind: "discard" }>(null);
+  /** ¿Hay cambios que todavía no se ven en la tienda? y "Guardar" para ⌘S (se actualizan en cada render). */
+  const unsaved = useRef(false);
+  const saveNow = useRef<() => void>(() => undefined);
   const [busy, startBusy] = useTransition();
 
   /* ------------------------------------ vista previa ------------------------------------ */
@@ -393,6 +396,11 @@ export function ThemeEditor(props: ThemeEditorProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveNow.current();
+        return;
+      }
       if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
       const el = document.activeElement;
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return;
@@ -400,8 +408,9 @@ export function ThemeEditor(props: ThemeEditorProps) {
       if (e.shiftKey) redo();
       else undo();
     };
+    // Como Shopify: avisa si se sale con cambios que todavía no están en la tienda.
     const onLeave = (e: BeforeUnloadEvent) => {
-      if (status === "saving") e.preventDefault();
+      if (status === "saving" || unsaved.current) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("beforeunload", onLeave);
@@ -604,10 +613,16 @@ export function ThemeEditor(props: ThemeEditorProps) {
       setNotice({ tone: "info", text: r.message });
     });
 
+  useEffect(() => {
+    unsaved.current = changes.length > 0;
+    saveNow.current = () => { if (!busy && changes.length && status !== "saving") doPublish(false); };
+  });
+
   /* ------------------------------------ render ------------------------------------ */
   const sel = selection?.kind === "section" ? doc.sections.find((s) => s.id === selection.id && !s.deleted) ?? null : null;
   const deviceWidth = DEVICES.find((d) => d.key === device)?.width ?? null;
-  const statusLabel = status === "saving" ? "Guardando…" : status === "invalid" ? "Revisa los campos marcados" : status === "error" ? "No se pudo guardar" : "Borrador guardado";
+  // Lo que se ve en la tienda es lo guardado: mientras haya cambios, se avisa que faltan por guardar.
+  const statusLabel = status === "invalid" ? "Revisa los campos marcados" : status === "error" ? "No se pudo guardar" : changes.length ? "Cambios sin guardar" : "Todo guardado en la tienda";
 
   return (
     <LinkTargetsContext.Provider value={props.targets}>
@@ -633,7 +648,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
             </label>
           </div>
           <div className="tbar__end">
-            <span className={cn("tstatus", `is-${status}`)} role="status" data-testid="save-status">{statusLabel}</span>
+            <span className={cn("tstatus", `is-${status}`, changes.length > 0 && status !== "invalid" && status !== "error" && "is-unsaved")} role="status" data-testid="save-status">{statusLabel}</span>
             <div className="tbar__devices" role="group" aria-label="Tamaño de la vista previa">
               {DEVICES.map((d) => (
                 <button key={d.key} type="button" className={cn("tdev", device === d.key && "is-on")} aria-pressed={device === d.key} title={d.label} onClick={() => setDevice(d.key)}>
@@ -653,8 +668,8 @@ export function ThemeEditor(props: ThemeEditorProps) {
                 <button role="menuitem" type="button" className="is-danger" disabled={busy || !changes.length} onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); setConfirm({ kind: "discard" }); }}>Descartar cambios</button>
               </div>
             </details>
-            <button type="button" className="tbtn" disabled={busy || !changes.length || status === "saving"} onClick={() => setConfirm({ kind: "publish" })}>
-              Publicar{changes.length ? <span className="tbtn__count">{changes.length}</span> : null}
+            <button type="button" className="tbtn" disabled={busy || !changes.length || status === "saving"} onClick={() => doPublish(false)} title="Guardar y mostrar en la tienda (⌘S)">
+              {busy ? "Guardando…" : "Guardar"}{changes.length && !busy ? <span className="tbtn__count">{changes.length}</span> : null}
             </button>
           </div>
         </header>

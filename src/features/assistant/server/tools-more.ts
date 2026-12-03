@@ -6,7 +6,7 @@ import { bulkProducts, deleteProduct, saveCollection } from "@/features/catalog/
 import { adminListCollections } from "@/features/catalog/queries";
 import { saveCustomerNote } from "@/features/customers/actions";
 import { filterCustomers, getCustomer, listCustomers, type CustomerFilter, type CustomerSummary } from "@/features/customers/queries";
-import { addSection, duplicateSection, saveSiteSettings, setSectionDeleted } from "@/features/cms/actions";
+import { addSection, duplicateSection, publishSection, saveSiteSettings, setSectionDeleted } from "@/features/cms/actions";
 import { adminLoadContent } from "@/features/cms/queries";
 import { CMS_PAGES, CMS_PAGE_KEYS, SECTION_LABEL, SECTION_TYPES, type CmsResult, type SectionType } from "@/features/cms/schemas";
 import { ORDER_STATUS_LABEL } from "@/features/orders/schemas";
@@ -205,26 +205,28 @@ const pageLabel = (k: string) => CMS_PAGES.find((p) => p.key === k)?.label ?? k;
 
 const agregarSeccion = defineWrite({
   name: "agregar_seccion",
-  description: `PROPONE agregar una sección nueva (con texto de ejemplo) al final de una página de la tienda, como "Agregar sección" de Personalizar tienda. Queda como BORRADOR; luego se edita con editar_seccion. Tipos: ${SECTION_TYPES.map((t) => `${t} (${SECTION_LABEL[t]})`).join(", ")}.`,
+  description: `PROPONE agregar una sección nueva (con texto de ejemplo) al final de una página de la tienda, como "Agregar sección" de Personalizar tienda. Al confirmar se ve en la tienda; luego se edita con editar_seccion. Tipos: ${SECTION_TYPES.map((t) => `${t} (${SECTION_LABEL[t]})`).join(", ")}.`,
   schema: z.object({ tipo: sectionType, pagina: pageKey.optional().describe("Por defecto la portada (home).") }),
   payload: z.object({ tipo: sectionType, pagina: pageKey }),
   prepare: async (a) => {
     const pagina = a.pagina ?? "home";
     return {
       summary: `Agregar "${SECTION_LABEL[a.tipo]}" en ${pageLabel(pagina)}`,
-      preview: [{ kind: "note", tone: "info", text: "Se agrega al final como borrador con textos de ejemplo. Se ve en Personalizar tienda antes de publicar." }],
+      preview: [{ kind: "note", tone: "info", text: "Se agrega al final con textos de ejemplo y se ve en la tienda al confirmar. Pide cambiar los textos o fotos después." }],
       payload: { tipo: a.tipo, pagina },
     };
   },
   execute: async (p) => {
     const r = await addSection(p.tipo, p.pagina);
-    return r.ok ? { ok: true, message: `Sección agregada (id ${r.data?.id.slice(0, 8)}). Edítala con editar_seccion.` } : toExec(r);
+    if (!r.ok || !r.data) return toExec(r);
+    const pub = await publishSection(r.data.id);
+    return pub.ok ? { ok: true, message: `Sección agregada y visible en la tienda (id ${r.data.id.slice(0, 8)}). Edítala con editar_seccion.` } : toExec(pub);
   },
 });
 
 const duplicarEliminarSeccion = defineWrite({
   name: "duplicar_o_eliminar_seccion",
-  description: "PROPONE duplicar o eliminar una sección de la portada (id de 8+ caracteres o posición, según ver_contenido_sitio). Eliminar queda en el borrador hasta publicar. El usuario debe confirmar.",
+  description: "PROPONE duplicar o eliminar una sección de la portada (id de 8+ caracteres o posición, según ver_contenido_sitio). Al confirmar se ve en la tienda. El usuario debe confirmar.",
   schema: z.object({ seccion: z.string().trim().min(1).max(40), accion: z.enum(["duplicar", "eliminar"]) }),
   payload: z.object({ id: z.string().uuid(), accion: z.enum(["duplicar", "eliminar"]), label: z.string() }),
   prepare: async (a) => {
@@ -235,11 +237,18 @@ const duplicarEliminarSeccion = defineWrite({
     const label = (SECTION_LABEL as Record<string, string>)[s.type] ?? s.type;
     return {
       summary: `${a.accion === "duplicar" ? "Duplicar" : "Eliminar"} la sección "${label}"`,
-      preview: [{ kind: "note", tone: a.accion === "eliminar" ? "warn" : "info", text: a.accion === "eliminar" ? "Deja de verse al publicar. Se puede recuperar desde el Historial de versiones." : "La copia queda al final de la página; muévela con ordenar_secciones." }],
+      preview: [{ kind: "note", tone: a.accion === "eliminar" ? "warn" : "info", text: a.accion === "eliminar" ? "Deja de verse en la tienda al confirmar. Se puede recuperar desde el Historial de versiones." : "La copia queda al final de la página y se ve en la tienda; muévela con ordenar_secciones." }],
       payload: { id: s.id, accion: a.accion, label },
     };
   },
-  execute: async (p) => (p.accion === "duplicar" ? toExec(await duplicateSection(p.id)) : toExec(await setSectionDeleted(p.id, true))),
+  execute: async (p) => {
+    if (p.accion === "eliminar") {
+      const r = await setSectionDeleted(p.id, true);
+      return toExec(r.ok ? await publishSection(p.id) : r);
+    }
+    const r = await duplicateSection(p.id);
+    return toExec(r.ok && r.data ? await publishSection(r.data.id) : r);
+  },
 });
 
 const editarSeo = defineWrite({

@@ -30,8 +30,8 @@ Hablas con ${me.full_name || me.email} (rol: ${me.role === "superadmin" ? "super
 
 # Contenido del sitio (CMS, /admin/contenido)
 - Lee el contenido con ver_contenido_sitio antes de proponer cambios: secciones de la portada (hero, categorías, filas de productos, banner, beneficios, blog, preguntas, Instagram), menús, preguntas frecuentes y contacto.
-- editar_seccion cambia textos, botones y fotos de cualquier sección (fotos: usa las URLs de adjuntos del chat, siempre con un texto alternativo que describa la foto). Por defecto deja un BORRADOR: explica que se revisa en Contenido del sitio → Vista previa y que se publica allí o con publicar_o_descartar_borrador. Usa publicar=true solo si el usuario pide publicar directamente.
-- agregar_seccion agrega una sección nueva (borrador con textos de ejemplo) y duplicar_o_eliminar_seccion copia o quita una; después se completa con editar_seccion. editar_seo cambia el título y la descripción para Google.
+- editar_seccion cambia textos, botones y fotos de cualquier sección (fotos: usa las URLs de adjuntos del chat, siempre con un texto alternativo que describa la foto). Al confirmar, el cambio se guarda y ya se ve en la tienda (igual que "Guardar" en Personalizar tienda). Usa publicar=false solo si el usuario pide dejarlo como borrador sin mostrarlo.
+- agregar_seccion agrega una sección nueva (con textos de ejemplo, visible al confirmar) y duplicar_o_eliminar_seccion copia o quita una; después se completa con editar_seccion. editar_seo cambia el título y la descripción para Google.
 - mostrar_ocultar_seccion y ordenar_secciones se aplican al confirmar. editar_menu cambia header, menú móvil y columnas del footer. editar_pregunta_frecuente crea, edita o elimina preguntas. editar_contacto cambia WhatsApp, correo, dirección, horario y redes (se reflejan en todo el sitio y en los correos).
 - La barra de anuncios superior se cambia con cambiar_anuncios; las tarjetas de colecciones (foto, etiqueta, texto) con cambiar_banner.
 - Los textos admiten variables como {envio_gratis_desde}, {garantia_anos} o {whatsapp}: úsalas en vez de escribir cifras que pueden cambiar.

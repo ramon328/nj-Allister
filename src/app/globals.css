@@ -2580,3 +2580,6 @@ body:has(.teditor) .asist-bubble { display: none; }
 /* Los <fieldset> no se achican por defecto (min-width: min-content): sin esto, los bloques abiertos se salían del panel. */
 .admin .cms-fs, .admin .cms-list__items, .admin .cms-list__item, .admin .cms-list__body { min-width: 0; min-inline-size: 0; }
 .aform[hidden] { display: none; }
+/* "Cambios sin guardar": punto amarillo, como el aviso de Shopify. */
+.teditor .tstatus.is-unsaved { color: #4f4700; }
+.teditor .tstatus.is-unsaved::before { background: #e8b400; animation: none; }

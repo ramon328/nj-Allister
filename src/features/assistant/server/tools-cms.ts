@@ -15,6 +15,17 @@ const isType = (t: string): t is SectionType => (SECTION_TYPES as readonly strin
 const label = (s: Pick<AdminSection, "type">) => (isType(s.type) ? SECTION_LABEL[s.type] : s.type);
 const obj = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const toExec = (r: CmsResult<unknown>): ExecResult => ({ ok: r.ok, message: r.message, details: !r.ok && r.fieldErrors ? (r.fieldErrors as Json) : undefined });
+/** Publica varias secciones (las que no tienen cambios se saltan), como "Guardar" en Personalizar tienda. */
+async function publishSections(ids: string[]): Promise<CmsResult> {
+  let n = 0;
+  for (const id of ids) {
+    const r = await publishSection(id);
+    if (r.ok) n++;
+    else if (r.message !== "No hay cambios sin publicar.") return r;
+  }
+  return { ok: true, message: n ? "Guardado. Ya se ve en la tienda." : "Sin cambios." };
+}
+
 const short = (v: unknown) => clip(typeof v === "string" ? v : JSON.stringify(v), 160) ?? "—";
 
 /** Sección por id completo, prefijo de 8+ caracteres o número de posición (1 = primera). */
@@ -62,7 +73,7 @@ export const cmsReadTools = [
 const editarSeccion = defineWrite({
   name: "editar_seccion",
   description:
-    "PROPONE cambiar textos, botones o fotos de una sección de la portada (hero, banner, beneficios, filas de productos, instagram, etc.). `cambios` se mezcla sobre los datos actuales (mismas claves que devuelve ver_contenido_sitio; las listas se reemplazan completas). Fotos: usa URLs de adjuntos del chat en {src, alt, focal}. Por defecto queda como BORRADOR (el admin lo ve en vivo en Personalizar tienda, /admin/contenido/editor); publicar=true lo publica al confirmar.",
+    "PROPONE cambiar textos, botones o fotos de una sección de la portada (hero, banner, beneficios, filas de productos, instagram, etc.). `cambios` se mezcla sobre los datos actuales (mismas claves que devuelve ver_contenido_sitio; las listas se reemplazan completas). Fotos: usa URLs de adjuntos del chat en {src, alt, focal}. Al confirmar se guarda y se ve en la tienda (como Guardar en Personalizar tienda). publicar=false solo si el usuario pide dejarlo como borrador.",
   schema: z.object({
     seccion: z.string().trim().min(1).max(40).describe("id, prefijo de 8 caracteres o posición (1 = primera)"),
     cambios: z.record(z.string(), z.unknown()).describe("Campos a cambiar, p. ej. {\"title\": \"Nuevo título\", \"image\": {\"src\": \"…\", \"alt\": \"…\", \"focal\": \"\"}}"),
@@ -81,8 +92,9 @@ const editarSeccion = defineWrite({
     const preview: PreviewBlock[] = [{ kind: "fields", title: label(s), rows }];
     const img = obj(obj(parsed.data).image).src;
     if (typeof img === "string" && "image" in cambios) preview.push({ kind: "images", title: "Foto nueva", urls: [img] });
-    preview.push({ kind: "note", tone: publicar ? "warn" : "info", text: publicar ? "Se publicará en la tienda al confirmar." : "Quedará como borrador: lo verás en Personalizar tienda, listo para publicar." });
-    return { summary: `${publicar ? "Publicar" : "Borrador:"} cambios en "${label(s)}"`, preview, payload: { id: s.id, data: parsed.data as Record<string, unknown>, publicar: Boolean(publicar) } };
+    const live = publicar !== false;
+    preview.push({ kind: "note", tone: live ? "warn" : "info", text: live ? "Se verá en la tienda al confirmar." : "Quedará como borrador en Personalizar tienda (aún no se ve en la tienda)." });
+    return { summary: `${live ? "Cambiar" : "Borrador:"} "${label(s)}"`, preview, payload: { id: s.id, data: parsed.data as Record<string, unknown>, publicar: live } };
   },
   execute: async ({ id, data, publicar }) => {
     const saved = await saveSectionDraft(id, data);
@@ -108,7 +120,7 @@ const publicarSeccion = defineWrite({
 
 const visibilidadSeccion = defineWrite({
   name: "mostrar_ocultar_seccion",
-  description: "PROPONE mostrar u ocultar una sección de la portada. Queda como BORRADOR (visible en Personalizar tienda); se ve en la tienda al publicar (publicar_o_descartar_borrador o el botón Publicar del editor).",
+  description: "PROPONE mostrar u ocultar una sección de la portada. Al confirmar se ve en la tienda.",
   schema: z.object({ seccion: z.string().trim().min(1).max(40), visible: z.boolean() }),
   payload: z.object({ id: z.string().uuid(), visible: z.boolean() }),
   prepare: async ({ seccion, visible }) => {
@@ -116,14 +128,17 @@ const visibilidadSeccion = defineWrite({
     const s = findSection(sections, seccion);
     if (!s) return { error: `No encontré la sección "${seccion}".` };
     if (s.visible === visible) return { error: `La sección ya está ${visible ? "visible" : "oculta"}.` };
-    return { summary: `${visible ? "Mostrar" : "Ocultar"} "${label(s)}" en la portada`, preview: [{ kind: "fields", rows: [{ label: label(s), before: s.visible ? "Visible" : "Oculta", after: visible ? "Visible" : "Oculta" }] }, { kind: "note", tone: "info", text: "Queda como borrador: publícalo desde Personalizar tienda." }], payload: { id: s.id, visible } };
+    return { summary: `${visible ? "Mostrar" : "Ocultar"} "${label(s)}" en la portada`, preview: [{ kind: "fields", rows: [{ label: label(s), before: s.visible ? "Visible" : "Oculta", after: visible ? "Visible" : "Oculta" }] }, { kind: "note", tone: "warn", text: "Se verá en la tienda al confirmar." }], payload: { id: s.id, visible } };
   },
-  execute: async ({ id, visible }) => toExec(await setSectionVisible(id, visible)),
+  execute: async ({ id, visible }) => {
+    const r = await setSectionVisible(id, visible);
+    return toExec(r.ok ? await publishSection(id) : r);
+  },
 });
 
 const ordenarSecciones = defineWrite({
   name: "ordenar_secciones",
-  description: "PROPONE un nuevo orden de las secciones de la portada, como BORRADOR (se publica desde Personalizar tienda). `orden` = lista de posiciones actuales (1 = primera) en el orden nuevo; debe incluirlas todas.",
+  description: "PROPONE un nuevo orden de las secciones de la portada; al confirmar se ve en la tienda. `orden` = lista de posiciones actuales (1 = primera) en el orden nuevo; debe incluirlas todas.",
   schema: z.object({ orden: z.array(z.number().int().min(1).max(60)).min(1).max(60) }),
   payload: z.object({ ids: z.array(z.string().uuid()).min(1) }),
   prepare: async ({ orden }) => {
@@ -136,14 +151,17 @@ const ordenarSecciones = defineWrite({
       payload: { ids: next.map((s) => s.id) },
     };
   },
-  execute: async ({ ids }) => toExec(await reorderSections(ids)),
+  execute: async ({ ids }) => {
+    const r = await reorderSections(ids);
+    return toExec(r.ok ? await publishSections(ids) : r);
+  },
 });
 
 /* ----------------------------------- menús ----------------------------------- */
 
 const editarMenu = defineWrite({
   name: "editar_menu",
-  description: "PROPONE reemplazar los enlaces de un menú (header, mobile, footer_1, footer_2, footer_3). Por defecto queda como borrador; publicar=true lo publica al confirmar.",
+  description: "PROPONE reemplazar los enlaces de un menú (header, mobile, footer_1, footer_2, footer_3). Al confirmar se ve en la tienda; publicar=false solo si el usuario pide dejarlo como borrador.",
   schema: z.object({
     menu: z.enum(MENU_KEYS),
     titulo: z.string().trim().max(40).optional(),
@@ -157,13 +175,14 @@ const editarMenu = defineWrite({
     if (!cur) return { error: "Menú no encontrado." };
     const before = cur.draft ?? cur.published;
     const data = { title: titulo ?? before.title, items: enlaces.map((e) => ({ label: e.texto, href: e.destino, highlight: e.destacado ?? false })) };
+    const live = publicar !== false;
     return {
-      summary: `${publicar ? "Publicar" : "Borrador:"} ${MENU_LABEL[menu]} (${data.items.length} enlaces)`,
+      summary: `${live ? "Cambiar" : "Borrador:"} ${MENU_LABEL[menu]} (${data.items.length} enlaces)`,
       preview: [
         { kind: "table", title: "Antes", columns: ["Texto", "Destino"], rows: before.items.map((i) => [i.label, i.href]) },
         { kind: "table", title: "Después", columns: ["Texto", "Destino"], rows: data.items.map((i) => [i.label + (i.highlight ? " ★" : ""), i.href]) },
       ],
-      payload: { key: menu, data, publicar: Boolean(publicar) },
+      payload: { key: menu, data, publicar: live },
     };
   },
   execute: async ({ key, data, publicar }) => {

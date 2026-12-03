@@ -173,13 +173,18 @@ test.describe("CMS: panel", () => {
     const marker = `E2E editor ${Date.now().toString(36)}`;
     // Página Privacidad: el dueño trabaja en la Portada; aquí la prueba crea su propia sección y la descarta.
     await page.goto("/admin/contenido/editor?pagina=privacidad");
-    const publishBtn = page.getByRole("button", { name: /^Publicar/ });
+    const publishBtn = page.getByRole("button", { name: /^Guardar/ });
     await expect(page.getByTestId("theme-editor")).toBeVisible();
     const frame = page.frameLocator('[data-testid="preview-frame"]');
     await expect(frame.locator("main#contenido")).toBeAttached({ timeout: 60_000 });
     await page.waitForTimeout(1500);
-    test.skip(await publishBtn.isEnabled(), "Hay cambios sin publicar del dueño (en esta página o globales): no se tocan.");
+    test.skip(await publishBtn.isEnabled(), "Hay cambios sin guardar del dueño (en esta página o globales): no se tocan.");
     const status = page.getByTestId("save-status");
+    // Autoguardado interno listo; en la tienda todavía no (falta "Guardar").
+    const drafted = async () => {
+      await expect(status).toHaveClass(/is-saved/, { timeout: 45_000 });
+      await expect(status).toHaveText("Cambios sin guardar");
+    };
     const back = () => page.getByRole("button", { name: "Volver a la lista" }).click();
 
     const discardAll = async () => {
@@ -196,7 +201,7 @@ test.describe("CMS: panel", () => {
       await page.getByRole("dialog").getByRole("button", { name: /^Banner de temporada/ }).click();
       await expect(page.locator(".tpanel__title")).toHaveText("Banner de temporada");
       await page.locator('input[id$="-title"]').first().fill(marker);
-      await expect(status).toHaveText("Borrador guardado", { timeout: 45_000 });
+      await drafted();
       await expect(frame.locator("[data-cms-section]").getByText(marker)).toBeVisible({ timeout: 20_000 });
       await back();
       const row = page.getByTestId("editor-section").filter({ hasText: marker });
@@ -217,7 +222,7 @@ test.describe("CMS: panel", () => {
       // 3) Ordenar: subir la sección nueva la deja primera en la vista previa.
       await row.getByRole("button", { name: /Más opciones/ }).click();
       await page.getByRole("menuitem", { name: "Subir" }).click();
-      await expect(status).toHaveText("Borrador guardado", { timeout: 45_000 });
+      await drafted();
       await expect.poll(async () => frame.locator("[data-cms-section]").first().getAttribute("data-cms-section"), { timeout: 20_000 }).toBe(id);
 
       // 4) Ocultar y deshacer.
@@ -230,12 +235,12 @@ test.describe("CMS: panel", () => {
       await page.getByRole("button", { name: "Barra de anuncios" }).first().click();
       await page.getByRole("button", { name: "+ Agregar frase" }).click();
       await page.getByLabel(/^Frase \d+$/).last().fill(`${marker} anuncio`);
-      await expect(status).toHaveText("Borrador guardado", { timeout: 45_000 });
+      await drafted();
       await expect(frame.locator(".announce").getByText(`${marker} anuncio`).first()).toBeAttached({ timeout: 20_000 });
       await back();
       await page.getByRole("button", { name: "Marca, contacto y políticas" }).click();
       await page.locator("#g-brand-claim").fill(`${marker} frase`);
-      await expect(status).toHaveText("Borrador guardado", { timeout: 45_000 });
+      await drafted();
       await expect(frame.locator("footer.footer").getByText(`${marker} frase`)).toBeAttached({ timeout: 20_000 });
       await back();
       await page.getByRole("button", { name: "Preguntas frecuentes" }).click();
@@ -245,7 +250,7 @@ test.describe("CMS: panel", () => {
       await expect(faqs).toHaveCount(before + 1, { timeout: 20_000 });
       // La pregunta nueva se abre sola para escribirla.
       await faqs.last().locator('input[id^="fq-"]').fill(`${marker} pregunta?`);
-      await expect(status).toHaveText("Borrador guardado", { timeout: 45_000 });
+      await drafted();
       await back();
       const v2 = await browser.newContext({ baseURL });
       const html = await (await v2.request.get("/")).text();
@@ -259,11 +264,9 @@ test.describe("CMS: panel", () => {
       } finally {
         await db.end();
       }
+      // "Guardar" publica directo (como Shopify); con conflicto avisa antes.
       await publishBtn.click();
       const dlg = page.getByRole("dialog");
-      await expect(dlg.getByText(`Nueva pregunta: ${marker} pregunta?`)).toBeVisible();
-      await expect(dlg.getByText("Barra de anuncios")).toBeVisible();
-      await dlg.getByRole("button", { name: "Publicar ahora" }).click();
       await expect(dlg.getByRole("heading", { name: "Otro administrador publicó" })).toBeVisible({ timeout: 20_000 });
       await dlg.getByRole("button", { name: "Cancelar" }).click();
 
@@ -287,7 +290,7 @@ test.describe("CMS: panel", () => {
     const started = new Date();
     const marker = `E2E publicado ${Date.now().toString(36)}`;
     await page.goto("/admin/contenido/editor");
-    const publishBtn = page.getByRole("button", { name: /^Publicar/ });
+    const publishBtn = page.getByRole("button", { name: /^Guardar/ });
     test.skip(await publishBtn.isEnabled(), "Hay cambios sin publicar del dueño: no se tocan.");
     const status = page.getByTestId("save-status");
     const banner = page.getByTestId("editor-section").filter({ hasText: "Banner de temporada" }).first();
@@ -296,9 +299,8 @@ test.describe("CMS: panel", () => {
     const text = page.locator('textarea[id$="-text"]').first();
     const original = await text.inputValue();
     const publish = async () => {
-      await expect(status).toHaveText("Borrador guardado", { timeout: 15_000 });
+      await expect(status).toHaveClass(/is-saved/, { timeout: 15_000 });
       await publishBtn.click();
-      await page.getByRole("dialog").getByRole("button", { name: "Publicar ahora" }).click();
       await expect(page.getByRole("status").filter({ hasText: /Publicado/ })).toBeVisible({ timeout: 30_000 });
     };
     const visitorHtml = async () => {
