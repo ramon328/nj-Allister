@@ -32,7 +32,7 @@ import type { PromotionRow } from "@/lib/supabase/database.types";
 export const MAX_BULK = 200;
 const SAMPLE_ROWS = 25;
 
-const fromFormState = (s: FormState, fallback: string): ExecResult => ({
+export const fromFormState = (s: FormState, fallback: string): ExecResult => ({
   ok: s.status === "success",
   message: s.status === "success" ? fallback : (s.message ?? "No se pudo guardar."),
   details: s.fieldErrors ? Object.fromEntries(Object.entries(s.fieldErrors).filter(([, v]) => v !== undefined)) as Record<string, string> : undefined,
@@ -67,9 +67,9 @@ const productFormSchema = z.object({
   tags: z.string(),
   collections: z.array(z.string().uuid()),
 });
-type ProductForm = z.infer<typeof productFormSchema>;
+export type ProductForm = z.infer<typeof productFormSchema>;
 
-function productToForm(p: ProductRow, collections: string[]): ProductForm {
+export function productToForm(p: ProductRow, collections: string[]): ProductForm {
   return {
     sku: p.sku,
     slug: p.slug,
@@ -92,10 +92,10 @@ function productToForm(p: ProductRow, collections: string[]): ProductForm {
   };
 }
 
-const formFields = (f: ProductForm) => ({ ...f, compare_price_clp: f.compare_price_clp ?? "", collections: f.collections });
+export const formFields = (f: ProductForm) => ({ ...f, compare_price_clp: f.compare_price_clp ?? "", collections: f.collections });
 
 /** Valida con el mismo productSchema del panel. Devuelve el error legible o null. */
-function validateProductForm(f: ProductForm): string | null {
+export function validateProductForm(f: ProductForm): string | null {
   const raw: Record<string, unknown> = { ...formFields(f), active: f.active ? "on" : undefined, featured: f.featured ? "on" : undefined, compare_price_clp: f.compare_price_clp === null ? "" : String(f.compare_price_clp) };
   const r = productSchema.safeParse(raw);
   return r.success ? null : r.error.issues.map((i) => `${String(i.path[0] ?? "")}: ${i.message}`).join("; ");
@@ -113,7 +113,7 @@ async function collectionIdsBySlug(slugs: string[]): Promise<{ ids: string[]; mi
   return { ids: [...new Set(ids)], missing, cols };
 }
 
-async function productCollectionIds(productId: string): Promise<string[]> {
+export async function productCollectionIds(productId: string): Promise<string[]> {
   const supabase = await createClient();
   const { data } = await supabase.from("product_collections").select("collection_id").eq("product_id", productId);
   return (data ?? []).map((r) => r.collection_id);
