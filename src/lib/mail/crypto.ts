@@ -12,6 +12,8 @@ export type KeyEnv = readonly string[];
 const MAIL_KEY: KeyEnv = ["MAIL_TOKEN_KEY"];
 /** Token de Meta: llave propia o, si no está, la del correo. */
 export const META_KEY: KeyEnv = ["META_TOKEN_KEY", "MAIL_TOKEN_KEY"];
+/** Token de Google Merchant Center: llave propia o, si no está, la del correo. */
+export const GOOGLE_KEY: KeyEnv = ["GOOGLE_TOKEN_KEY", "MAIL_TOKEN_KEY"];
 
 function key(envs: KeyEnv = MAIL_KEY): Buffer {
   const name = envs.find((n) => process.env[n]?.trim()) ?? envs[0];

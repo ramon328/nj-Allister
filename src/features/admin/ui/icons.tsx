@@ -5,7 +5,7 @@ export type IconName =
   | "home" | "orders" | "products" | "customers" | "store" | "marketing" | "discounts" | "analytics" | "settings"
   | "search" | "bell" | "menu" | "close" | "chevron" | "external" | "plus" | "check" | "truck" | "card" | "user"
   | "mail" | "logout" | "print" | "dots" | "box" | "spark" | "arrow-left" | "arrow-right"
-  | "content" | "meta" | "tiktok";
+  | "content" | "meta" | "tiktok" | "google";
 
 const PATHS: Record<IconName, ReactNode> = {
   home: <><path d="M3.5 9 10 3.8 16.5 9v7a1 1 0 0 1-1 1h-3.5v-4.5h-4V17H4.5a1 1 0 0 1-1-1Z" /></>,
@@ -39,6 +39,7 @@ const PATHS: Record<IconName, ReactNode> = {
   content: <><rect x="3.5" y="3.5" width="13" height="13" rx="2" /><path d="m3.5 13 3.8-3.6 3 2.8 2.2-2 4 3.6" /><circle cx="12.6" cy="7.2" r="1.1" /></>,
   meta: <><path d="M2.8 12.6c0-3.4 1.6-6.1 3.6-6.1 2.6 0 4.6 7 7.2 7 1.5 0 2.4-1.3 2.4-3.1 0-2.6-1.5-3.9-3-3.9-2.4 0-4.4 7-7.4 7-1.6 0-2.8-.6-2.8-.9Z" /></>,
   tiktok: <><path d="M11.5 3.5v9.3a2.7 2.7 0 1 1-2.7-2.7" /><path d="M11.5 3.5c.4 2.1 1.9 3.6 4 3.8" /></>,
+  google: <><path d="M16.2 8.6H10v2.9h3.5a3.8 3.8 0 1 1-1.1-4.2" /></>,
 };
 
 export function Icon({ name, className }: { name: IconName; className?: string }) {

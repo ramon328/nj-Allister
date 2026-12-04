@@ -270,6 +270,24 @@ export type MetaConnectionRow = {
   updated_at: string;
 };
 
+/** Conexión con Google Merchant Center (fila única). */
+export type GoogleConnectionRow = {
+  id: boolean;
+  email: string | null;
+  /** Cifrado AES-256-GCM. Nunca se lee con el cliente de usuario (sin privilegio de columna). */
+  refresh_token_enc: string | null;
+  granted_scopes: string[];
+  connected_at: string | null;
+  connected_by: string | null;
+  needs_reconnect: boolean;
+  last_error: string | null;
+  merchant_id: string | null;
+  merchant_name: string | null;
+  datasource_id: string | null;
+  datasource_name: string | null;
+  updated_at: string;
+};
+
 export type TikTokConnectionRow = {
   id: boolean;
   /** Cifrados AES-256-GCM. Nunca se leen con el cliente de usuario (sin privilegio de columna). */
@@ -536,6 +554,7 @@ export type Database = {
       mail_log: Tbl<MailLogRow>;
       meta_connection: Tbl<MetaConnectionRow>;
       tiktok_connection: Tbl<TikTokConnectionRow>;
+      google_connection: Tbl<GoogleConnectionRow>;
       favorites: Tbl<FavoriteRow, { user_id: string; product_id: string; created_at?: string }>;
       rate_limits: Tbl<{ bucket: string; hits: number; window_start: string }>;
       admin_assistant_actions: Tbl<AdminAssistantActionRow, Pick<AdminAssistantActionRow, "user_id" | "tool" | "payload" | "summary" | "preview" | "expires_at"> & Partial<AdminAssistantActionRow>>;

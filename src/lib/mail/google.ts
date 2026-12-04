@@ -35,18 +35,19 @@ function credentials(): { clientId: string; clientSecret: string } {
  * NEXT_PUBLIC_SITE_URL; en desarrollo usa el origen real de la petición, para que
  * funcione en cualquier puerto (localhost:3005, etc.).
  */
-export function googleRedirectUri(requestOrigin?: string | null): string {
+export function googleRedirectUri(requestOrigin?: string | null, callbackPath: string = CALLBACK_PATH): string {
   const base = process.env.NODE_ENV !== "production" && requestOrigin ? requestOrigin.replace(/\/+$/, "") : publicEnv.siteUrl;
-  return `${base}${CALLBACK_PATH}`;
+  return `${base}${callbackPath}`;
 }
 
-export function googleAuthUrl(opts: { redirectUri: string; state: string; loginHint?: string | null }): string {
+/** URL del diálogo de Google. `scopes` por defecto: los del correo (Gmail); Merchant Center pasa los suyos. */
+export function googleAuthUrl(opts: { redirectUri: string; state: string; loginHint?: string | null; scopes?: readonly string[] }): string {
   const { clientId } = credentials();
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: opts.redirectUri,
     response_type: "code",
-    scope: GOOGLE_SCOPES.join(" "),
+    scope: (opts.scopes ?? GOOGLE_SCOPES).join(" "),
     access_type: "offline",
     prompt: "consent",
     include_granted_scopes: "true",

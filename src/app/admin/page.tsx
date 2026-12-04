@@ -7,6 +7,7 @@ import { getEncryptedRefreshToken, getMailSettings } from "@/features/mail/setti
 import { activeTransportKind } from "@/features/mail/send";
 import { getMetaConnection } from "@/features/meta/server";
 import { getTikTokConnection } from "@/features/tiktok/server";
+import { getGoogleConnection } from "@/features/google/server";
 import { adminLoadTracking, getPixelConfig } from "@/features/channels/queries";
 import { getAnalytics } from "@/features/analytics/queries";
 import { getSessionProfile } from "@/lib/auth/session";
@@ -21,7 +22,7 @@ type Step = { key: string; title: string; hint: string; href: string; done: bool
 
 export default async function AdminHome() {
   const supabase = await createClient();
-  const [me, counts, a30, recent, { count: lowStock }, mailSettings, mailToken, meta, tiktok, tracking, pixels] = await Promise.all([
+  const [me, counts, a30, recent, { count: lowStock }, mailSettings, mailToken, meta, tiktok, google, tracking, pixels] = await Promise.all([
     getSessionProfile(),
     countOrdersByStatus(),
     getAnalytics(30),
@@ -31,6 +32,7 @@ export default async function AdminHome() {
     getEncryptedRefreshToken(),
     getMetaConnection().catch(() => ({ conn: null })),
     getTikTokConnection().catch(() => ({ conn: null })),
+    getGoogleConnection().catch(() => ({ conn: null })),
     adminLoadTracking(),
     getPixelConfig(),
   ]);
@@ -42,6 +44,7 @@ export default async function AdminHome() {
     { key: "gmail", title: "Conectar Gmail de la tienda", hint: "Envía confirmaciones de pedido desde tu casilla.", href: "/admin/correo", done: mailOn },
     { key: "meta", title: "Conectar Meta (Facebook e Instagram)", hint: "Anuncios, Instagram y catálogo.", href: "/admin/canales/meta", done: Boolean(meta.conn?.hasToken && !meta.conn.needs_reconnect) },
     { key: "tiktok", title: "Conectar TikTok", hint: "TikTok Ads y perfil de la tienda.", href: "/admin/canales/tiktok", done: Boolean(tiktok.conn && (tiktok.conn.hasAdsToken || tiktok.conn.hasAccountToken)) },
+    { key: "google", title: "Conectar Google Merchant Center", hint: "Tus productos en Google Shopping.", href: "/admin/canales/google", done: Boolean(google.conn?.hasToken && google.conn.datasource_id && !google.conn.needs_reconnect) },
     { key: "dominio", title: "Verificar el dominio", hint: "Meta, Google o TikTok confirman que la web es tuya.", href: "/admin/canales#seguimiento", done: Boolean(t.meta_domain_verification || t.google_site_verification || t.tiktok_site_verification) },
     { key: "pixel", title: "Instalar el Pixel", hint: "Mide visitas y compras de tus anuncios.", href: "/admin/canales#seguimiento", done: Boolean(pixels.meta || pixels.tiktok || pixels.ga4) },
   ];

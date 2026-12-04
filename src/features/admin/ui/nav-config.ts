@@ -49,6 +49,7 @@ export const NAV_CHANNELS: NavItem[] = [
   },
   { label: "Facebook & Instagram", href: "/admin/canales/meta", icon: "meta", match: ["/admin/canales/meta"] },
   { label: "TikTok", href: "/admin/canales/tiktok", icon: "tiktok", match: ["/admin/canales/tiktok"] },
+  { label: "Google", href: "/admin/canales/google", icon: "google", match: ["/admin/canales/google"] },
 ];
 
 export const NAV_FOOT: NavItem = { label: "Configuración", href: "/admin/configuracion", icon: "settings", match: [] };

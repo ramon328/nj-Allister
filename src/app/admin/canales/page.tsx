@@ -5,6 +5,7 @@ import { adminLoadTracking, pixelEnvOverrides } from "@/features/channels/querie
 import { ChannelsForm } from "@/features/channels/ui/channels-form";
 import { getMetaSummary, type MetaSummary } from "@/features/meta/server";
 import { getTikTokSummary, type TikTokSummary } from "@/features/tiktok/summary";
+import { getGoogleSummary, type GoogleSummary } from "@/features/google/server";
 import { int, Kpi, metaStyles as s, money, roas } from "@/features/meta/ui/meta-shell";
 import { klaviyoSiteId } from "@/lib/analytics/events";
 import { KlaviyoControls } from "@/features/klaviyo/ui/klaviyo-controls";
@@ -23,17 +24,22 @@ export default async function ChannelsPage() {
   const { settings, loadError } = await adminLoadTracking();
   const env = pixelEnvOverrides();
   const site = publicEnv.siteUrl;
-  const [meta, tiktok] = await Promise.all([getMetaSummary(), getTikTokSummary().catch((): TikTokSummary => ({ connected: false }))]);
+  const [meta, tiktok, google] = await Promise.all([
+    getMetaSummary(),
+    getTikTokSummary().catch((): TikTokSummary => ({ connected: false })),
+    getGoogleSummary().catch((): GoogleSummary => ({ configured: false, connected: false, needsReconnect: false })),
+  ]);
   return (
     <div className="stack">
       <div>
         <h1 className="h2">Canales y seguimiento</h1>
-        <p className="muted">Anuncios y perfiles de Meta (Facebook + Instagram) y TikTok, y abajo el seguimiento del sitio: pixeles, verificación de dominio y catálogos.</p>
+        <p className="muted">Anuncios y perfiles de Meta (Facebook + Instagram), TikTok y Google Merchant Center, y abajo el seguimiento del sitio: pixeles, verificación de dominio y catálogos.</p>
       </div>
 
       <section className={s.cards} aria-label="Canales">
         <MetaCard m={meta} />
         <TikTokCard t={tiktok} />
+        <GoogleCard g={google} />
         <KlaviyoCard />
       </section>
 
@@ -109,6 +115,29 @@ function TikTokCard({ t }: { t: TikTokSummary }) {
       )}
       <div>
         <a className="btn btn--dark" href="/admin/canales/tiktok"><span>{t.connected ? "Abrir TikTok" : "Conectar TikTok"}</span></a>
+      </div>
+    </article>
+  );
+}
+
+function GoogleCard({ g }: { g: GoogleSummary }) {
+  return (
+    <article className={s.channel} aria-labelledby="ch-google">
+      <div className={s.channelHead}>
+        <h2 className="h4" id="ch-google">Google · Merchant Center</h2>
+        {status(g.connected, g.needsReconnect)}
+      </div>
+      {g.connected && g.counts ? (
+        <div className={s.grid}>
+          <Kpi label="Productos aprobados" value={int(g.counts.active)} hint={g.merchantName} />
+          <Kpi label="En revisión" value={int(g.counts.pending)} />
+          <Kpi label="Rechazados" value={int(g.counts.disapproved)} />
+        </div>
+      ) : (
+        <p className="muted">{g.connected ? "Elige la cuenta de Merchant Center y conecta el catálogo." : g.configured ? "Conecta Google para mostrar los productos en Google Shopping y ver cuáles aprobó." : "Faltan las credenciales OAuth de Google en el servidor."}</p>
+      )}
+      <div>
+        <a className="btn btn--dark" href="/admin/canales/google"><span>{g.connected ? "Abrir Google" : "Conectar Google"}</span></a>
       </div>
     </article>
   );
