@@ -239,17 +239,17 @@ const img = (src: string) => ({ src, alt: "logo", focal: "" });
 export function BrandPanel({ settings }: { settings: SiteSettings }) {
   return (
     <div className="stack cms">
-      <p className="muted">Un solo lugar para estos datos: los usan el footer, el menú, /contacto, las preguntas frecuentes, los correos y los datos para Google. Se publican al guardar.</p>
+      <p className="muted">Un solo lugar para estos datos: los usan el pie de página, el menú, la página de contacto, las preguntas frecuentes, los correos y los datos para Google. Se publican al guardar.</p>
       <GroupForm group="contact" title="Contacto" initial={settings.contact} intro="El WhatsApp se sincroniza con Configuración.">
         {(v, set, e) => (
           <div className="aform__grid">
             <Text id="c-wa" label="WhatsApp (solo números, con 56)" value={v.whatsapp} inputMode="numeric" error={e.whatsapp} onChange={(x) => set({ whatsapp: x })} />
-            <Text id="c-phone" label="Teléfono visible (opcional)" value={v.phone_display} max={30} hint="Vacío = se arma desde el WhatsApp (+56 9 …)." error={e.phone_display} onChange={(x) => set({ phone_display: x })} />
+            <Text id="c-phone" label="Teléfono visible (opcional)" value={v.phone_display} max={30} hint="Si lo dejas vacío, se usa el WhatsApp (+56 9 …)." error={e.phone_display} onChange={(x) => set({ phone_display: x })} />
             <Text id="c-hours" label="Horario de atención" value={v.hours} max={80} error={e.hours} onChange={(x) => set({ hours: x })} />
             <Text id="c-email" label="Correo de contacto" type="email" inputMode="email" value={v.email} error={e.email} onChange={(x) => set({ email: x })} />
             <Text id="c-email-note" label="Nota del correo" value={v.email_note} max={80} error={e.email_note} onChange={(x) => set({ email_note: x })} />
             <Text id="c-address" label="Dirección" value={v.address} max={200} error={e.address} onChange={(x) => set({ address: x })} />
-            <Text id="c-address-note" label="Nota de dirección (footer)" value={v.address_note} max={120} error={e.address_note} onChange={(x) => set({ address_note: x })} />
+            <Text id="c-address-note" label="Nota de dirección (pie de página)" value={v.address_note} max={120} error={e.address_note} onChange={(x) => set({ address_note: x })} />
             <Text id="c-address-detail" label="Nota de dirección (/contacto)" value={v.address_detail} max={160} error={e.address_detail} onChange={(x) => set({ address_detail: x })} />
           </div>
         )}
@@ -284,9 +284,9 @@ export function BrandPanel({ settings }: { settings: SiteSettings }) {
               <Text id="b-name" label="Nombre de la tienda" value={v.name} max={60} error={e.name} onChange={(x) => set({ name: x })} />
               <Text id="b-legal" label="Razón social" value={v.legal_name} max={120} error={e.legal_name} onChange={(x) => set({ legal_name: x })} />
             </div>
-            <Text id="b-claim" label="Frase del footer (Enter = salto de línea)" value={v.claim} rows={2} max={160} error={e.claim} onChange={(x) => set({ claim: x })} />
+            <Text id="b-claim" label="Frase del pie de página (Enter = salto de línea)" value={v.claim} rows={2} max={160} error={e.claim} onChange={(x) => set({ claim: x })} />
             <ImageField id="b-logo" label="Logo (fondo claro)" value={img(v.logo_url)} onChange={(x) => set({ logo_url: x.src })} errors={{ src: e.logo_url }} srcOnly />
-            <ImageField id="b-logo-l" label="Logo (fondo oscuro, footer)" value={img(v.logo_light_url)} onChange={(x) => set({ logo_light_url: x.src })} errors={{ src: e.logo_light_url }} srcOnly />
+            <ImageField id="b-logo-l" label="Logo (fondo oscuro, pie de página)" value={img(v.logo_light_url)} onChange={(x) => set({ logo_light_url: x.src })} errors={{ src: e.logo_light_url }} srcOnly />
             <ImageField id="b-fav" label="Ícono del sitio (favicon)" value={img(v.favicon_url)} onChange={(x) => set({ favicon_url: x.src })} errors={{ src: e.favicon_url }} srcOnly />
           </>
         )}

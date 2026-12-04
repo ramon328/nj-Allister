@@ -21,7 +21,7 @@ export default async function CollectionsPage() {
               {collections.map((c) => (
                 <tr key={c.id}>
                   <td className="atable__img">{c.image_url ? <img src={c.image_url} alt="" width={48} height={48} loading="lazy" /> : <span className="atable__ph" aria-hidden="true" />}</td>
-                  <td><Link href={`/admin/colecciones/${c.id}`} className="link-underline"><strong>{c.name}</strong></Link><br /><small>/coleccion?c={c.slug}{c.badge ? ` · ${c.badge}` : ""}</small></td>
+                  <td><Link href={`/admin/colecciones/${c.id}`} className="link-underline"><strong>{c.name}</strong></Link>{c.badge ? <><br /><small>{c.badge}</small></> : null}</td>
                   <td className="num">{c.product_count}</td>
                   <td>{c.active ? <Badge tone="ok">Visible</Badge> : <Badge>Oculta</Badge>}</td>
                   <td className="num">{c.sort}</td>

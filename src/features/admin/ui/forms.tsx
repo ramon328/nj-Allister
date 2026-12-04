@@ -52,16 +52,16 @@ export function CollectionForm({ c }: { c?: CollectionRow }) {
       {c ? <input type="hidden" name="id" value={c.id} /> : null}
       <div className="aform__grid">
         <Field label="Nombre" name={id("name")} error={fe.name}><Input id={id("name")} name="name" defaultValue={c?.name ?? ""} required error={fe.name} /></Field>
-        <Field label="Slug" name={id("slug")} error={fe.slug}><Input id={id("slug")} name="slug" defaultValue={c?.slug ?? ""} required error={fe.slug} /></Field>
+        <Field label="Dirección web" name={id("slug")} hint="Aparece en el enlace: /coleccion?c=…" error={fe.slug}><Input id={id("slug")} name="slug" defaultValue={c?.slug ?? ""} required error={fe.slug} /></Field>
         <Field label="Subtítulo" name={id("tagline")} error={fe.tagline}><Input id={id("tagline")} name="tagline" defaultValue={c?.tagline ?? ""} error={fe.tagline} /></Field>
         <Field label="Etiqueta (ej. 40% OFF)" name={id("badge")} error={fe.badge}><Input id={id("badge")} name="badge" defaultValue={c?.badge ?? ""} error={fe.badge} /></Field>
-        <Field label="Imagen (URL)" name={id("image_url")} error={fe.image_url}><Input id={id("image_url")} name="image_url" defaultValue={c?.image_url ?? ""} error={fe.image_url} /></Field>
+        <Field label="Imagen (enlace)" name={id("image_url")} error={fe.image_url}><Input id={id("image_url")} name="image_url" defaultValue={c?.image_url ?? ""} error={fe.image_url} /></Field>
         <Field label="Orden" name={id("sort")} error={fe.sort}><Input id={id("sort")} name="sort" type="number" defaultValue={c?.sort ?? 0} error={fe.sort} /></Field>
       </div>
       <Field label="Descripción" name={id("description")} hint="Texto corto de la tarjeta en la portada." error={fe.description}><Textarea id={id("description")} name="description" rows={3} defaultValue={c?.description ?? ""} error={fe.description} /></Field>
       <Field label="Introducción de la página" name={id("intro")} hint="Se muestra bajo el título de la colección. Vacío = usa la descripción." error={fe.intro}><Textarea id={id("intro")} name="intro" rows={4} defaultValue={c?.intro ?? ""} error={fe.intro} /></Field>
       <div className="aform__grid">
-        <Field label="Banner de la página (URL)" name={id("banner_url")} hint="Foto ancha bajo la introducción. Vacío = sin banner." error={fe.banner_url}><Input id={id("banner_url")} name="banner_url" defaultValue={c?.banner_url ?? ""} error={fe.banner_url} /></Field>
+        <Field label="Banner de la página (enlace)" name={id("banner_url")} hint="Foto ancha bajo la introducción. Vacío = sin banner." error={fe.banner_url}><Input id={id("banner_url")} name="banner_url" defaultValue={c?.banner_url ?? ""} error={fe.banner_url} /></Field>
         <Field label="Título SEO" name={id("seo_title")} error={fe.seo_title}><Input id={id("seo_title")} name="seo_title" defaultValue={c?.seo_title ?? ""} error={fe.seo_title} /></Field>
       </div>
       <Field label="Descripción SEO" name={id("seo_description")} error={fe.seo_description}><Textarea id={id("seo_description")} name="seo_description" rows={2} defaultValue={c?.seo_description ?? ""} error={fe.seo_description} /></Field>

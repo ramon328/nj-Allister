@@ -246,7 +246,7 @@ export function ProductForm({ product, collections, selected, presets = [], canD
               <p className="seoprev__title">{truncate(seoTitle, 65)}</p>
               <p className="seoprev__desc">{seoDesc}</p>
             </div>
-            <Field label="Slug (URL)" name="slug" error={fe.slug}><Input name="slug" value={slug} onChange={(e) => setSlug(e.target.value)} required error={fe.slug} /></Field>
+            <Field label="Dirección web" name="slug" error={fe.slug}><Input name="slug" value={slug} onChange={(e) => setSlug(e.target.value)} required error={fe.slug} /></Field>
           </Card>
 
           {state.status === "error" && state.message ? <Banner tone="error">{state.message}</Banner> : null}

@@ -60,7 +60,7 @@ function PresetForm({ preset }: { preset: OptionPresetRow }) {
       <input type="hidden" name="options" value={JSON.stringify(cleanOptions(options))} />
       <div className="aform__grid">
         <Field label="Nombre" name="name" error={fe.name}><Input name="name" defaultValue={preset.name} error={fe.name} /></Field>
-        <Field label="Slug" name="slug" error={fe.slug}><Input name="slug" defaultValue={preset.slug} error={fe.slug} /></Field>
+        <Field label="Dirección web" name="slug" error={fe.slug}><Input name="slug" defaultValue={preset.slug} error={fe.slug} /></Field>
       </div>
       <OptionsEditor value={options} onChange={setOptions} error={fe.options} />
       <Field label="Características de los cristales" name="lens_info" hint="La heredan los productos con este preset que no tienen texto propio." error={fe.lens_info}>
