@@ -4,10 +4,11 @@ import { getSessionProfile } from "@/lib/auth/session";
 import { formatCLP, formatDateTime } from "@/lib/format";
 import type { OrderStatus } from "@/lib/supabase/database.types";
 import { ORDER_STATUSES, ORDER_STATUS_LABEL } from "@/features/orders/schemas";
-import { PAGE_SIZE, flowKpis, hasMercadoPagoOrders, listFlowPayments } from "@/features/payments/queries";
+import { PAGE_SIZE, flowKpis, listFlowPayments } from "@/features/payments/queries";
 import { refundedTotal } from "@/features/payments/refunds";
 import { FlowConnectionCard, FlowLiveCells, refundMax } from "@/features/payments/ui/flow-blocks";
 import { RefundButton, SyncButton } from "@/features/payments/ui/payment-actions";
+import { mpConfigured } from "@/lib/payments/mercadopago";
 
 export const metadata = { title: "Pagos · Flow" };
 
@@ -24,7 +25,7 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
   const q = str(sp.q)?.trim().slice(0, 60) || undefined;
   const page = Math.max(1, Math.min(500, Number.parseInt(str(sp.p) ?? "1", 10) || 1));
 
-  const [me, kpis, list, legacy] = await Promise.all([getSessionProfile(), flowKpis(), listFlowPayments({ status, from, to, q, page }), hasMercadoPagoOrders()]);
+  const [me, kpis, list] = await Promise.all([getSessionProfile(), flowKpis(), listFlowPayments({ status, from, to, q, page })]);
   const superadmin = me?.role === "superadmin";
   const pages = Math.max(1, Math.ceil(list.total / PAGE_SIZE));
   const filtered = Boolean(status || from || to || q);
@@ -46,6 +47,16 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
       </div>
 
       <FlowConnectionCard />
+
+      <section className="paycard" aria-labelledby="mp-card-title">
+        <div className="paycard__head">
+          <div>
+            <h2 className="h4" id="mp-card-title">Mercado Pago {mpConfigured() ? <Badge tone="ok">Conectado</Badge> : <Badge tone="warn">Sin conectar</Badge>}</h2>
+            <p className="muted">{mpConfigured() ? "Los clientes pueden elegir pagar con Mercado Pago (tarjetas, cuotas o saldo) además de Webpay." : "Segunda forma de pago opcional. Cuando se conecte, el cliente podrá elegir Mercado Pago además de Webpay."}</p>
+          </div>
+          <Link href="/admin/mercadopago" className="btn btn--ghost btn--sm"><span>Ver pagos de Mercado Pago</span></Link>
+        </div>
+      </section>
 
       <div className="kpis" aria-label="Indicadores de pagos">
         <div className="kpi"><span>Cobrado hoy</span><strong>{formatCLP(kpis.today.amount)}</strong><small>{kpis.today.count} {kpis.today.count === 1 ? "pago" : "pagos"}</small></div>
@@ -114,7 +125,6 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
       ) : null}
       <p className="muted">{list.total} {list.total === 1 ? "pago" : "pagos"}{filtered ? " con estos filtros" : ""}. El estado en Flow se consulta en vivo (se guarda 1 minuto); “Sincronizar” lo vuelve a consultar y concilia el pedido si el aviso de Flow no llegó.{superadmin ? "" : " Los reembolsos los hace un superadmin."}</p>
 
-      {legacy ? <p className="muted"><Link href="/admin/mercadopago" className="link-underline">Pedidos antiguos de Mercado Pago</Link></p> : null}
     </div>
   );
 }

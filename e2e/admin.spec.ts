@@ -33,10 +33,10 @@ test.describe("Panel de administración", () => {
     });
   }
 
-  test("Mercado Pago (histórico) sigue cargando, pero ya no está en el menú", async ({ page }) => {
+  test("Mercado Pago carga desde Pagos (no tiene entrada propia en el menú)", async ({ page }) => {
     const res = await page.goto("/admin/mercadopago");
     expect(res?.status()).toBe(200);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Mercado Pago \(histórico\)$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Mercado Pago$/);
     const nav = await adminNav(page);
     await expect(nav.getByRole("link", { name: /Mercado Pago/ })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Pagos", exact: true })).toHaveAttribute("aria-current", "page");

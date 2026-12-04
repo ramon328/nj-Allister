@@ -24,12 +24,12 @@ export default async function MercadoPagoPage() {
   return (
     <div className="stack">
       <div>
-        <h1 className="h2">Mercado Pago (histórico)</h1>
-        <p className="muted">Los pagos nuevos se cobran con Flow. Esta página solo consulta pedidos antiguos pagados con Mercado Pago (pagos y reembolsos).</p>
+        <h1 className="h2">Mercado Pago</h1>
+        <p className="muted">Segunda forma de pago, junto a Flow (Webpay): tarjetas, cuotas y saldo de Mercado Pago. Aquí ves los pagos y puedes revisar reembolsos.</p>
       </div>
       {!configured ? (
         <div className="banner banner--info">
-          <strong>Sin conexión con Mercado Pago.</strong> Para consultar pagos antiguos o reembolsarlos, define <code>MP_ACCESS_TOKEN</code> (Access Token de producción) en las variables de entorno y vuelve a desplegar. No es necesario para cobrar: la tienda usa Flow.
+          <strong>Mercado Pago aún no está conectado.</strong> Mientras tanto los clientes pagan con Flow (Webpay). Cuando se conecte, en cada pedido aparecerá también el botón “Pagar con Mercado Pago”.
         </div>
       ) : null}
       {account ? <div className="kpis"><div className="kpi"><span>Cuenta</span><strong>{account.nickname}</strong><small>{account.email} · {account.site_id}{account.nickname.startsWith("TEST") ? " · credenciales de prueba" : ""}</small></div><div className="kpi"><span>Webhook</span><strong>{process.env.MP_WEBHOOK_SECRET ? "Firma configurada" : "Sin clave secreta"}</strong><small>{publicEnv.siteUrl}/api/webhooks/mercadopago</small></div></div> : null}

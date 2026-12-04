@@ -2590,3 +2590,15 @@ body:has(.teditor) .asist-bubble { display: none; }
 .techinfo > summary:hover { color: var(--ink); }
 .techinfo[open] > summary { margin-bottom: 0.6rem; }
 .techinfo p, .techinfo li { overflow-wrap: anywhere; }
+
+/* Editor en celular (va después de la piel Shopify para ganarle): barra en dos filas, vista previa arriba
+   y el panel de secciones abajo a todo el ancho. */
+@media (max-width: 760px) {
+  .teditor { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 48dvh; }
+  .teditor .tbar { grid-template-columns: minmax(0, 1fr) auto; padding-block: 0.4rem; row-gap: 0.35rem; }
+  .teditor .tbar__devices { display: none; }
+  .teditor .tbar__end { grid-column: 1 / -1; justify-content: space-between; }
+  .teditor .tside { order: 3; width: auto; margin: 0.35rem; }
+  .teditor .tcanvas { padding: 0.35rem; }
+  .teditor .tbar__page select { min-width: 0; max-width: 100%; }
+}

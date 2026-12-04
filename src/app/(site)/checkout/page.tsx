@@ -6,7 +6,7 @@ import { getLivePromotions } from "@/features/promotions/queries";
 import { getSessionProfile } from "@/lib/auth/session";
 import { TrackInitiateCheckout } from "@/features/channels/ui/track-events";
 
-export const metadata: Metadata = { title: "Checkout", robots: { index: false } };
+export const metadata: Metadata = { title: "Finalizar compra", robots: { index: false } };
 
 export default async function CheckoutPage() {
   const [s, promotions] = await Promise.all([getSettings(), getLivePromotions()]);
@@ -16,7 +16,7 @@ export default async function CheckoutPage() {
     <main id="contenido" className="page page--inner">
       <section className="section section--top">
         <div className="container">
-          <div className="section__head"><p className="eyebrow"><span className="eyebrow__dot" />Checkout</p><h1 className="h2">Datos de <em>entrega.</em></h1></div>
+          <div className="section__head"><p className="eyebrow"><span className="eyebrow__dot" />Finalizar compra</p><h1 className="h2">Datos de <em>entrega.</em></h1></div>
           {sessionEmail ? (
             <Banner tone="info">Comprando como <strong>{sessionEmail}</strong>. El pedido quedará guardado en tu cuenta. <a href="/cuenta" className="link-underline">Ir a mi cuenta</a></Banner>
           ) : (

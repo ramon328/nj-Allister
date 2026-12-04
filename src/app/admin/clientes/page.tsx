@@ -52,7 +52,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                 <tr key={c.key}>
                   <td><Link href={`/admin/clientes/${c.key}`} className="link-underline"><strong>{c.name || c.email}</strong></Link><br /><small>{c.email}{c.phone ? ` · ${c.phone}` : ""}</small></td>
                   <td>{c.hasAccount ? <Badge tone="info">Con cuenta</Badge> : <Badge>Invitado</Badge>}</td>
-                  <td className="num">{c.paidOrders}{c.orders > c.paidOrders ? <small> / {c.orders}</small> : null}</td>
+                  <td className="num">{c.paidOrders} {c.paidOrders === 1 ? "pedido" : "pedidos"}{c.orders > c.paidOrders ? <small> · {c.orders - c.paidOrders} sin pagar</small> : null}</td>
                   <td className="num">{formatCLP(c.spent)}</td>
                   <td className="nowrap">{c.lastOrderAt ? formatDate(c.lastOrderAt) : <small>Sin pedidos</small>}</td>
                 </tr>
