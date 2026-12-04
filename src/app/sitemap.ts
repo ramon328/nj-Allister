@@ -8,6 +8,7 @@ export const revalidate = 3600;
 /** Páginas públicas indexables. Fuera: admin, cuenta, checkout, carrito, pedido, api, login. */
 const STATIC_PAGES: { path: string; changeFrequency: "daily" | "weekly" | "monthly" | "yearly"; priority: number }[] = [
   { path: "/lookbook", changeFrequency: "monthly", priority: 0.5 },
+  { path: "/promocion-2x1", changeFrequency: "weekly", priority: 0.6 },
   { path: "/nosotros", changeFrequency: "yearly", priority: 0.4 },
   { path: "/envios", changeFrequency: "yearly", priority: 0.4 },
   { path: "/contacto", changeFrequency: "yearly", priority: 0.4 },

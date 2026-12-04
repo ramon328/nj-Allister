@@ -44,6 +44,7 @@ export const CMS_PAGES = [
   { key: "envios", label: "Envíos y cambios", path: "/envios" },
   { key: "terminos", label: "Términos y condiciones", path: "/terminos" },
   { key: "privacidad", label: "Política de privacidad", path: "/privacidad" },
+  { key: "promocion-2x1", label: "Promoción 2x1", path: "/promocion-2x1" },
 ] as const;
 export type CmsPageKey = (typeof CMS_PAGES)[number]["key"];
 export const CMS_PAGE_KEYS = CMS_PAGES.map((p) => p.key) as [CmsPageKey, ...CmsPageKey[]];

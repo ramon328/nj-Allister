@@ -56,10 +56,12 @@ export const DEFAULT_MENUS: Menus = {
   header: {
     title: "",
     items: [
-      link("Sol", "/coleccion?c=luxe"),
+      link("LUXE", "/coleccion?c=luxe"),
+      link("Luxe Antirreflejo", "/coleccion?c=luxe-polarizados-antirreflejo"),
       link("Generación-A", "/coleccion?c=generacion-a"),
       link("Filtro Azul", "/coleccion?c=filtro-azul"),
       link("Lectura", "/coleccion?c=lectura"),
+      link("Lookbook", "/lookbook"),
       link("Ofertas", "/coleccion?c=oferta", true),
     ],
   },
@@ -67,6 +69,7 @@ export const DEFAULT_MENUS: Menus = {
     title: "",
     items: [
       link("Sol · LUXE", "/coleccion?c=luxe"),
+      link("Luxe Polarizados con Antirreflejo", "/coleccion?c=luxe-polarizados-antirreflejo"),
       link("Generación-A", "/coleccion?c=generacion-a"),
       link("Filtro Azul", "/coleccion?c=filtro-azul"),
       link("Lectura Magnéticos", "/coleccion?c=lectura"),
@@ -82,6 +85,7 @@ export const DEFAULT_MENUS: Menus = {
     title: "Categorías",
     items: [
       link("Sol · LUXE", "/coleccion?c=luxe"),
+      link("Luxe Polarizados con Antirreflejo", "/coleccion?c=luxe-polarizados-antirreflejo"),
       link("Generación-A", "/coleccion?c=generacion-a"),
       link("Filtro Azul", "/coleccion?c=filtro-azul"),
       link("Lectura Magnéticos", "/coleccion?c=lectura"),
@@ -222,7 +226,30 @@ export const DEFAULT_SECTIONS: SeedSection[] = [
 ];
 
 /** Páginas de contenido (antes escritas en el código): una sección "Página de texto" cada una. */
-export const DEFAULT_PAGE_SECTIONS: Record<"nosotros" | "envios" | "terminos" | "privacidad", SeedSection[]> = {
+export const DEFAULT_PAGE_SECTIONS: Record<"nosotros" | "envios" | "terminos" | "privacidad" | "promocion-2x1", SeedSection[]> = {
+  "promocion-2x1": [
+    {
+      type: "prose",
+      data: {
+        eyebrow: "2x1 en anteojos",
+        title: "Dos anteojos.",
+        title_em: "Más posibilidades.",
+        body: [
+          "Un par para ti y otro para regalar. O dos estilos para acompañarte en distintos momentos.",
+          "Aprovecha el **2x1 de Allister**: combina anteojos de distintas colecciones y lleva gratis el de menor precio. Hasta el **23 de diciembre de 2026**.",
+          "## ¿Cómo funciona?",
+          "- **Elige dos anteojos.** Puedes elegir modelos de una misma colección o combinar distintas colecciones.\n- **Agrega ambos al carro.** Incluye los dos anteojos que quieres llevar.\n- **El de menor precio queda gratis automáticamente.** No necesitas ingresar un código.",
+          "Todos nuestros anteojos incluyen estuche y {garantia_anos} años de garantía. Envío gratis a todo Chile.",
+          "Descuento automático, no acumulable con otros códigos. Válido hasta agotar stock. [Ver todo el catálogo](/coleccion)",
+        ].join("\n\n"),
+        image: { src: "/assets/lookbook/05-anteojos-de-sol-amber-jaspeado-marron-ar-pol.jpg", alt: "Mujer con anteojos de sol Amber marrón jaspeado", focal: "" },
+      },
+    },
+    {
+      type: "category_tiles",
+      data: { title: "Encuentra", title_em: "tu combinación.", link: { label: "Ver todo el catálogo", href: "/coleccion" }, collections: [] },
+    },
+  ],
   nosotros: [
     {
       type: "prose",

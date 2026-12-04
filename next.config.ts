@@ -29,6 +29,18 @@ const nextConfig: NextConfig = {
       ...(supabaseHost ? [{ protocol: "https" as const, hostname: supabaseHost }] : []),
     ],
   },
+  // URLs de la tienda anterior (Shopify): al apuntar el dominio aquí, los enlaces viejos siguen funcionando.
+  async redirects() {
+    return [
+      { source: "/products/:handle", destination: "/lentes/:handle", permanent: true },
+      { source: "/collections/all", destination: "/coleccion", permanent: true },
+      { source: "/collections/:c", destination: "/coleccion?c=:c", permanent: true },
+      { source: "/pages/galeria", destination: "/lookbook", permanent: true },
+      { source: "/pages/promocion-2x1-anteojos", destination: "/promocion-2x1", permanent: true },
+      { source: "/pages/quines-somos", destination: "/nosotros", permanent: true },
+      { source: "/pages/contact", destination: "/contacto", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {
