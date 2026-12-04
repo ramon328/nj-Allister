@@ -202,7 +202,8 @@ svg { display: block; }
 }
 .announce__clip { min-height: 0; overflow: hidden; }
 .top.is-scrolled .announce { grid-template-rows: 0fr; }
-.announce__track { display: flex; align-items: center; gap: 2.5rem; white-space: nowrap; width: max-content; height: 2.25rem; }
+/* padding = medio gap a cada lado: el ancho queda en múltiplos exactos y el -50% de GSAP no da salto al repetir. */
+.announce__track { display: flex; align-items: center; gap: 2.5rem; padding-inline: 1.25rem; white-space: nowrap; width: max-content; height: 2.25rem; }
 .announce__track span { display: inline-flex; align-items: center; gap: 2.5rem; }
 .announce__track i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
 
