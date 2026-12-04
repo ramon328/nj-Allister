@@ -17,7 +17,7 @@ export function KpiTile({ label, kpi, money }: { label: string; kpi: Kpi; money?
       <strong className={s.kpiValue}>{money ? formatCLP(kpi.value) : kpi.value.toLocaleString("es-CL")}</strong>
       <span className={s.kpiDelta}>
         {d ? <b className={s[d.tone]}>{d.tone !== "flat" ? <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true" className={s.arrow}><path d={d.tone === "up" ? "M5 1.5 9 8H1Z" : "M5 8.5 1 2h8Z"} fill="currentColor" /></svg> : null}{d.text}</b> : null}
-        <small>vs. período anterior{kpi.prev ? ` (${money ? formatCLP(kpi.prev) : kpi.prev})` : ""}</small>
+        <small>{d ? <>vs. período anterior{kpi.prev ? ` (${money ? formatCLP(kpi.prev) : kpi.prev})` : ""}</> : "Sin datos en este período"}</small>
       </span>
     </div>
   );
