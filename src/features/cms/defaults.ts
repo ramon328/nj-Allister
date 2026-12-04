@@ -38,8 +38,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     cutoff_hour: "14:00",
     rm_days: "1 a 3",
     regions_days: "2 a 5",
-    payments_title: "Pago seguro con Flow",
-    payments_text: "Webpay · Tarjetas de crédito y débito · Transferencia",
+    payments_title: "Pago seguro",
+    payments_text: "Webpay · Mercado Pago · Tarjetas de crédito y débito · Transferencia",
   },
   seo: {
     title_default: "Allister Eyewear — Anteojos de sol polarizados, filtro azul y lectura",
@@ -160,7 +160,7 @@ export const DEFAULT_SECTIONS: SeedSection[] = [
     data: {
       items: [
         { icon: "ship", title: "Envío a todo Chile", text: "Gratis a todo Chile.", href: "/envios" },
-        { icon: "pay", title: "Pago seguro", text: "Webpay, tarjetas y transferencia vía Flow.", href: "" },
+        { icon: "pay", title: "Pago seguro", text: "Webpay, Mercado Pago, tarjetas y transferencia.", href: "" },
         { icon: "guarantee", title: "{garantia_anos} años de garantía", text: "Por defectos de fabricación en marco y bisagras.", href: "/envios" },
         { icon: "uv", title: "Protección UV 400", text: "Bloqueo de rayos UVA y UVB en anteojos de sol.", href: "" },
         { icon: "chat", title: "Te ayudamos", text: "WhatsApp y correo.", href: "/contacto" },
@@ -273,7 +273,7 @@ export const DEFAULT_PAGE_SECTIONS: Record<"nosotros" | "envios" | "terminos" | 
           "## 1. Vendedor",
           "{razon_social}, {direccion}, Chile. {nota_direccion} Contacto: {email}.",
           "## 2. Compra y pago",
-          "Al confirmar un pedido reservamos las unidades por 48 horas. El pedido queda confirmado cuando el pago es aprobado por Flow. Los precios están en pesos chilenos e incluyen IVA. El costo de despacho se informa antes de pagar y el comprador acepta expresamente el total.",
+          "Al confirmar un pedido reservamos las unidades por 48 horas. El pedido queda confirmado cuando el pago es aprobado por la pasarela (Flow o Mercado Pago). Los precios están en pesos chilenos e incluyen IVA. El costo de despacho se informa antes de pagar y el comprador acepta expresamente el total.",
           "## 3. Despacho",
           "Despachamos a todo Chile con los plazos indicados en la página de [envíos](/envios). Los plazos son estimados y dependen del transportista.",
           "## 4. Cambios, devoluciones y garantía {#cambios}",
@@ -299,11 +299,11 @@ export const DEFAULT_PAGE_SECTIONS: Record<"nosotros" | "envios" | "terminos" | 
         body: [
           "Allister Eyewear trata tus datos personales conforme a la Ley 19.628 y la Ley 21.719 sobre protección de datos personales.",
           "## Qué datos recogemos",
-          "Nombre, correo, teléfono y dirección de entrega al hacer un pedido; correo al suscribirte a novedades. No almacenamos datos de tarjetas: el pago lo procesa Flow (flow.cl) en sus propios sistemas.",
+          "Nombre, correo, teléfono y dirección de entrega al hacer un pedido; correo al suscribirte a novedades. No almacenamos datos de tarjetas: el pago lo procesan Flow (flow.cl) o Mercado Pago en sus propios sistemas.",
           "## Para qué",
           "Gestionar tu compra, despacho, garantía y comunicación relacionada. Solo enviamos promociones si aceptaste recibirlas, y puedes darte de baja cuando quieras.",
           "## Con quién se comparten",
-          "Flow (pago), la empresa de transporte (despacho) y los proveedores técnicos que alojan la tienda (Vercel, Supabase). Nunca vendemos datos.",
+          "Flow y Mercado Pago (pago), la empresa de transporte (despacho) y los proveedores técnicos que alojan la tienda (Vercel, Supabase). Nunca vendemos datos.",
           "## Tus derechos",
           "Puedes pedir acceso, rectificación o eliminación de tus datos escribiendo a {email}. Conservamos los datos de pedidos el tiempo exigido por la normativa tributaria.",
           "## Cookies",
@@ -350,7 +350,7 @@ export const DEFAULT_FAQS: Array<Omit<Faq, "id" | "position">> = [
   },
   {
     question: "¿Qué medios de pago aceptan?",
-    answer: "Pagas de forma segura con Flow: Webpay, tarjetas de crédito y débito, y transferencia. Los precios están en pesos chilenos e incluyen IVA.",
+    answer: "Pagas de forma segura con Webpay (vía Flow) o Mercado Pago: tarjetas de crédito y débito, y transferencia. Los precios están en pesos chilenos e incluyen IVA.",
     placements: ["home"],
     visible: true,
   },

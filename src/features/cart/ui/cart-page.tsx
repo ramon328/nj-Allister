@@ -59,7 +59,7 @@ export function CartPage({ freeShippingMin, shipping, promotions = [] }: { freeS
         <PromoNudge items={state.items} promotions={promotions} now={t.now} />
         {ship > 0 ? <FreeShippingHint missing={freeShippingMin - (subtotal - t.discount)} min={freeShippingMin} /> : null}
         <a href="/checkout" className="btn btn--dark btn--lg"><span>Ir a pagar</span><i className="btn__icon"><ArrowIcon /></i></a>
-        <p className="muted">Pago seguro con Flow: Webpay, tarjetas de crédito y débito, o transferencia. Los códigos de descuento se aplican en el checkout.</p>
+        <p className="muted">Pago seguro con Webpay o Mercado Pago: tarjetas de crédito y débito, o transferencia. Los códigos de descuento se aplican en el checkout.</p>
       </aside>
     </div>
   );

@@ -139,8 +139,8 @@ export function GuestCheckoutForm({ freeShippingMin, shipping, defaultEmail, pro
         {ship > 0 ? <FreeShippingHint missing={freeShippingMin - (subtotal - discount)} min={freeShippingMin} /> : null}
         <Btn type="submit" size="lg" loading={pending} className="w-full">{pending ? "Reservando tu pedido…" : "Confirmar pedido"}</Btn>
         <ul className="assure">
-          <li><LockIcon />Pago seguro con Flow: Webpay, tarjetas de crédito y débito o transferencia.</li>
-          <li><HoldIcon />Al confirmar reservamos tus anteojos. No cobramos nada hasta que pagues en Flow.</li>
+          <li><LockIcon />Pago seguro con Webpay o Mercado Pago: tarjetas de crédito y débito o transferencia.</li>
+          <li><HoldIcon />Al confirmar reservamos tus anteojos. No cobramos nada hasta que pagues.</li>
           <li><TruckIcon />Despacho a todo Chile: Región Metropolitana en 1 a 3 días hábiles; regiones, 2 a 5 días hábiles.</li>
         </ul>
       </aside>
