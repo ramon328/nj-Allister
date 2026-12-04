@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { appSecretProof, exchangeCodeForLongLivedToken, metaAuthUrl, MetaError, normalizeVersion, parseScopes, revokeMetaToken, type MetaConfig } from "@/lib/meta/graph";
-import { adInsights, dateRange, defaultCaption, listAssets, mapInsight, pickPurchase, publishToInstagram, topCampaigns } from "@/lib/meta/api";
+import { adInsights, dateRange, defaultCaption, findTaggableProduct, igShoppingSetup, listAssets, mapInsight, pickPurchase, productTagsParam, publishToInstagram, topCampaigns } from "@/lib/meta/api";
 
 /** Meta (Graph API): lógica pura con fetch simulado. Ninguna llamada real: nunca publica ni toca anuncios. */
 test.skip(({ isMobile }) => isMobile, "Prueba sin navegador: basta una vez.");
@@ -232,5 +232,81 @@ test.describe("publicar en Instagram (simulado)", () => {
 
   test("texto sugerido", () => {
     expect(defaultCaption({ name: "Luxe Ryder", priceLabel: "$39.990", url: "https://allister-eyewear.com/lentes/luxe-ryder" })).toContain("https://allister-eyewear.com/lentes/luxe-ryder");
+  });
+});
+
+test.describe("etiquetas de producto en Instagram (simulado)", () => {
+  const noSleep = async () => {};
+
+  test("product_tags: único, máx. 5, coordenadas dentro de la foto", () => {
+    expect(productTagsParam([])).toBeUndefined();
+    const tags = JSON.parse(productTagsParam(["1", "1", "2", "3", "4", "5", "6"]) as string) as Array<{ product_id: string; x: number; y: number }>;
+    expect(tags.map((t) => t.product_id)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(tags.every((t) => t.x >= 0 && t.x <= 1 && t.y >= 0 && t.y <= 1)).toBe(true);
+  });
+
+  test("una foto con etiqueta: product_tags en el contenedor", async () => {
+    const m = mockFetch((c) => {
+      if (c.method === "POST" && c.url.pathname.endsWith("/555/media")) return { json: { id: "C1" } };
+      if (c.method === "POST" && c.url.pathname.endsWith("/media_publish")) return { json: { id: "M1" } };
+      return { json: { status_code: "FINISHED" } };
+    });
+    try {
+      await publishToInstagram(cfg, "TOK", "555", { imageUrls: ["https://a/1.jpg"], caption: "x", productIds: ["987"] }, noSleep);
+      const create = m.calls.find((c) => c.method === "POST" && c.url.pathname.endsWith("/555/media"))!;
+      expect(JSON.parse(param(create, "product_tags") as string)).toEqual([{ product_id: "987", x: 0.5, y: 0.8 }]);
+    } finally {
+      m.restore();
+    }
+  });
+
+  test("carrusel con etiqueta: solo en la primera foto; sin etiqueta no envía product_tags", async () => {
+    let n = 0;
+    const m = mockFetch((c) => {
+      if (c.method === "POST" && c.url.pathname.endsWith("/555/media")) return { json: { id: param(c, "media_type") === "CAROUSEL" ? "CAR" : `H${++n}` } };
+      if (c.method === "POST" && c.url.pathname.endsWith("/media_publish")) return { json: { id: "M2" } };
+      return { json: { status_code: "FINISHED" } };
+    });
+    try {
+      await publishToInstagram(cfg, "TOK", "555", { imageUrls: ["https://a/1.jpg", "https://a/2.jpg"], caption: "x", productIds: ["987"] }, noSleep);
+      const posts = m.calls.filter((c) => c.method === "POST" && c.url.pathname.endsWith("/555/media"));
+      expect(param(posts[0], "product_tags")).toContain("987");
+      expect(param(posts[1], "product_tags")).toBeNull();
+      expect(param(posts[2], "product_tags")).toBeNull();
+      await publishToInstagram(cfg, "TOK", "555", { imageUrls: ["https://a/1.jpg"], caption: "x" }, noSleep);
+      expect(m.calls.filter((c) => c.method === "POST" && c.url.pathname.endsWith("/555/media")).every((c, i) => i < 3 || param(c, "product_tags") === null)).toBe(true);
+    } finally {
+      m.restore();
+    }
+  });
+
+  test("elegibilidad y catálogos; sin tienda aprobada no pide catálogos", async () => {
+    const m = mockFetch((c) => {
+      if (c.url.pathname.endsWith("/555/available_catalogs")) return { json: { data: [{ catalog_id: "111", catalog_name: "Allister", shop_name: "Allister Shop" }, { catalog_name: "sin id" }] } };
+      if (c.url.pathname.endsWith("/555")) return { json: { shopping_product_tag_eligibility: true } };
+      if (c.url.pathname.endsWith("/666")) return { json: { shopping_product_tag_eligibility: false } };
+      return { status: 404, json: { error: { message: "?" } } };
+    });
+    try {
+      expect(await igShoppingSetup(cfg, "T", "555")).toEqual({ eligible: true, catalogs: [{ id: "111", name: "Allister", shopName: "Allister Shop" }] });
+      expect(await igShoppingSetup(cfg, "T", "666")).toEqual({ eligible: false, catalogs: [] });
+      expect(m.calls.some((c) => c.url.pathname.endsWith("/666/available_catalogs"))).toBe(false);
+    } finally {
+      m.restore();
+    }
+  });
+
+  test("busca el producto por retailer_id exacto", async () => {
+    const m = mockFetch(() => ({
+      json: { data: [{ product_id: 1, retailer_id: "LUXE-01-NEGRO", product_name: "Otro", review_status: "approved" }, { product_id: 2, retailer_id: "LUXE-01", product_name: "Luxe", review_status: "pending" }] },
+    }));
+    try {
+      expect(await findTaggableProduct(cfg, "T", "555", "111", "LUXE-01")).toEqual({ productId: "2", retailerId: "LUXE-01", name: "Luxe", reviewStatus: "pending" });
+      expect(await findTaggableProduct(cfg, "T", "555", "111", "NO-EXISTE")).toBeNull();
+      expect(m.calls[0].url.searchParams.get("catalog_id")).toBe("111");
+      expect(m.calls[0].url.searchParams.get("q")).toBe("LUXE-01");
+    } finally {
+      m.restore();
+    }
   });
 });

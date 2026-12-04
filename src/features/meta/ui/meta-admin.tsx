@@ -3,7 +3,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { Banner, Btn, Field, Select, Textarea } from "@/components/ui";
 import type { MetaAssets, MetaPixel } from "@/lib/meta/api";
 import { IG_CAPTION_MAX, IG_CAROUSEL_MAX } from "@/lib/meta/constants";
-import { disconnectMeta, loadMetaPixels, publishProductToInstagram, saveMetaAssets, type MetaActionResult } from "../actions";
+import { checkInstagramProductTag, disconnectMeta, loadMetaPixels, publishProductToInstagram, saveMetaAssets, type MetaActionResult, type TagCheck } from "../actions";
 import s from "./meta.module.css";
 
 export function DisconnectMetaButton({ name }: { name: string }) {
@@ -107,6 +107,9 @@ export function PublishForm({ products, igUsername }: { products: PublishProduct
   const [caption, setCaption] = useState("");
   const [state, setState] = useState<MetaActionResult | null>(null);
   const [pending, start] = useTransition();
+  const [tag, setTag] = useState(false);
+  const [tagCheck, setTagCheck] = useState<TagCheck | null>(null);
+  const [checking, startCheck] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null);
 
   const choose = (id: string) => {
@@ -115,11 +118,19 @@ export function PublishForm({ products, igUsername }: { products: PublishProduct
     setPicked(p?.images.slice(0, 1) ?? []);
     setCaption(p?.caption ?? "");
     setState(null);
+    setTag(false);
+    setTagCheck(null);
+    if (!id) return;
+    startCheck(async () => {
+      const r = await checkInstagramProductTag(id);
+      setTagCheck(r);
+      setTag(r.ready);
+    });
   };
   const toggle = (url: string) => setPicked((v) => (v.includes(url) ? v.filter((x) => x !== url) : v.length >= IG_CAROUSEL_MAX ? v : [...v, url]));
   const publish = () => {
     dialog.current?.close();
-    start(async () => setState(await publishProductToInstagram({ productId, images: picked, caption })));
+    start(async () => setState(await publishProductToInstagram({ productId, images: picked, caption, tag })));
   };
 
   return (
@@ -154,8 +165,15 @@ export function PublishForm({ products, igUsername }: { products: PublishProduct
           <Field label="Texto del post" name="caption" hint={`${caption.length}/${IG_CAPTION_MAX}`}>
             <Textarea id="caption" rows={7} maxLength={IG_CAPTION_MAX} value={caption} onChange={(e) => setCaption(e.target.value)} />
           </Field>
+          <div className="stack">
+            <label className={s.row}>
+              <input type="checkbox" checked={tag} disabled={checking || !tagCheck?.ready} onChange={(e) => setTag(e.target.checked)} />
+              <span>Etiquetar el producto en el post (Instagram Shopping)</span>
+            </label>
+            <small className="muted" aria-live="polite">{checking ? "Revisando el catálogo de Instagram…" : tagCheck?.message}</small>
+          </div>
           <div className={s.row}>
-            <Btn type="button" loading={pending} disabled={!picked.length || !caption.trim()} onClick={() => dialog.current?.showModal()}>
+            <Btn type="button" loading={pending} disabled={!picked.length || !caption.trim() || checking} onClick={() => dialog.current?.showModal()}>
               Publicar en Instagram
             </Btn>
           </div>
@@ -172,7 +190,7 @@ export function PublishForm({ products, igUsername }: { products: PublishProduct
       <dialog ref={dialog} className={s.dialog} aria-labelledby="pub-confirm-title">
         <div className="stack">
           <h2 className="h4" id="pub-confirm-title">¿Publicar en @{igUsername}?</h2>
-          <p>Se publicará <strong>{product?.name}</strong> con {picked.length} foto{picked.length === 1 ? "" : "s"}{picked.length > 1 ? " (carrusel)" : ""}. Queda visible al tiro para tus seguidores; para borrarla hay que hacerlo desde Instagram.</p>
+          <p>Se publicará <strong>{product?.name}</strong> con {picked.length} foto{picked.length === 1 ? "" : "s"}{picked.length > 1 ? " (carrusel)" : ""}{tag ? ", con el producto etiquetado" : ""}. Queda visible al tiro para tus seguidores; para borrarla hay que hacerlo desde Instagram.</p>
           <div className={s.row}>
             <Btn type="button" onClick={publish}>Sí, publicar</Btn>
             <Btn type="button" variant="ghost" icon={false} onClick={() => dialog.current?.close()}>Cancelar</Btn>

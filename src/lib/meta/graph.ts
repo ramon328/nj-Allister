@@ -27,7 +27,12 @@ export const DEFAULT_META_SCOPES = [
   "instagram_basic",
   "instagram_content_publish",
   "instagram_manage_insights",
+  "catalog_management",
+  "instagram_shopping_tag_products",
 ] as const;
+
+/** Permisos para etiquetar productos del catálogo en los posts (Instagram Shopping). */
+export const TAG_SCOPES = ["catalog_management", "instagram_shopping_tag_products"] as const;
 
 /** Permisos que habilitan publicar en Instagram (según el tipo de login con que se aprobó la app). */
 export const PUBLISH_SCOPES = ["instagram_content_publish", "instagram_business_content_publish"] as const;

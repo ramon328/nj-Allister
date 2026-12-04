@@ -4,7 +4,7 @@ import { publicEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret, META_KEY, tokenKeyConfigured } from "@/lib/mail/crypto";
 import { isAuthError, META_CALLBACK_PATH, MetaError, normalizeVersion, parseScopes, type MetaConfig } from "@/lib/meta/graph";
-import { adInsights, dateRange, igAccountInsights, igMediaReach, igOverview, listAssets, listPixels, type CampaignInsight, type IgAccountInsights, type InsightSummary, type IgOverview, type MetaAssets, type MetaPixel } from "@/lib/meta/api";
+import { adInsights, dateRange, igAccountInsights, igMediaReach, igOverview, igShoppingSetup, listAssets, listPixels, type CampaignInsight, type IgAccountInsights, type InsightSummary, type IgOverview, type IgShopping, type MetaAssets, type MetaPixel } from "@/lib/meta/api";
 import type { MetaConnectionRow } from "@/lib/supabase/database.types";
 
 /* Conexión con Meta: configuración (env), fila única meta_connection y lecturas con caché de ~5 min. */
@@ -111,6 +111,12 @@ export const cachedIgOverview = unstable_cache(
   ["meta-ig"],
   { tags: [META_TAG], revalidate: CACHE_SECONDS },
 );
+
+/** ¿El Instagram puede etiquetar productos y con qué catálogo? */
+export const cachedIgShopping = unstable_cache(async (igUserId: string): Promise<IgShopping> => withToken((cfg, t) => igShoppingSetup(cfg, t, igUserId)), ["meta-ig-shopping"], {
+  tags: [META_TAG],
+  revalidate: CACHE_SECONDS,
+});
 
 /** Desplazamiento horario de Santiago en una fecha ("-03:00"). */
 function santiagoOffset(d: Date): string {

@@ -215,22 +215,62 @@ async function waitReady(cfg: MetaConfig, token: string, containerId: string, sl
   throw new MetaError("timeout", "Instagram tardó demasiado en procesar las imágenes.");
 }
 
+/* ---------------------------------------------------------------- etiquetas de producto (Instagram Shopping) */
+
+export type IgCatalog = { id: string; name: string; shopName: string | null };
+export type IgShopping = { eligible: boolean; catalogs: IgCatalog[] };
+
+/** ¿La cuenta puede etiquetar productos (tienda de Instagram aprobada) y con qué catálogos? */
+export async function igShoppingSetup(cfg: MetaConfig, token: string, igUserId: string): Promise<IgShopping> {
+  const elig = await graphRequest<{ shopping_product_tag_eligibility?: boolean }>(cfg, token, igUserId, { params: { fields: "shopping_product_tag_eligibility" } });
+  if (!elig.shopping_product_tag_eligibility) return { eligible: false, catalogs: [] };
+  const r = await graphRequest<Paged<{ catalog_id?: string; catalog_name?: string; shop_name?: string }>>(cfg, token, `${igUserId}/available_catalogs`, { params: { fields: "catalog_id,catalog_name,shop_name" } });
+  return {
+    eligible: true,
+    catalogs: (r.data ?? []).filter((c) => c.catalog_id && /^\d+$/.test(c.catalog_id)).map((c) => ({ id: c.catalog_id as string, name: c.catalog_name ?? (c.catalog_id as string), shopName: c.shop_name ?? null })),
+  };
+}
+
+/** approved | pending | rejected | outdated | no_review… (Meta solo muestra la etiqueta si está "approved"). */
+export type IgTaggableProduct = { productId: string; retailerId: string; name: string; reviewStatus: string };
+
+/**
+ * Busca un producto del catálogo por su retailer_id (el `id` del feed: SKU o UUID). `q` busca por nombre o SKU,
+ * así que se filtra por coincidencia exacta del retailer_id.
+ */
+export async function findTaggableProduct(cfg: MetaConfig, token: string, igUserId: string, catalogId: string, retailerId: string): Promise<IgTaggableProduct | null> {
+  const r = await graphRequest<Paged<{ product_id?: number | string; retailer_id?: string; product_name?: string; review_status?: string }>>(cfg, token, `${igUserId}/catalog_product_search`, {
+    params: { catalog_id: catalogId, q: retailerId },
+  });
+  const hit = (r.data ?? []).find((p) => p.retailer_id === retailerId && p.product_id !== undefined);
+  if (!hit) return null;
+  return { productId: String(hit.product_id), retailerId, name: hit.product_name ?? "", reviewStatus: hit.review_status ?? "" };
+}
+
+/** Etiqueta en el centro-abajo de la foto (Instagram exige x/y entre 0 y 1 en imágenes). */
+export function productTagsParam(productIds: string[]): string | undefined {
+  const ids = [...new Set(productIds)].slice(0, 5);
+  return ids.length ? JSON.stringify(ids.map((product_id) => ({ product_id, x: 0.5, y: 0.8 }))) : undefined;
+}
+
 /**
  * Publica en Instagram: 1 imagen → contenedor simple; 2–10 → hijos is_carousel_item + contenedor CAROUSEL.
- * Luego /media_publish. Las URLs deben ser públicas y JPEG.
+ * Luego /media_publish. Las URLs deben ser públicas y JPEG. `productIds`: productos del catálogo a etiquetar
+ * (en la foto, o en la primera del carrusel).
  */
 export async function publishToInstagram(
   cfg: MetaConfig,
   token: string,
   igUserId: string,
-  input: { imageUrls: string[]; caption: string },
+  input: { imageUrls: string[]; caption: string; productIds?: string[] },
   sleep: Sleep = defaultSleep,
 ): Promise<{ mediaId: string; permalink: string | null }> {
   const urls = input.imageUrls;
+  const tags = productTagsParam(input.productIds ?? []);
   if (!urls.length || urls.length > IG_CAROUSEL_MAX) throw new MetaError("bad_response", `Elige entre 1 y ${IG_CAROUSEL_MAX} imágenes.`);
   if (urls.some((u) => !/^https:\/\//.test(u))) throw new MetaError("bad_response", "Las imágenes deben tener una URL pública https.");
   const caption = input.caption.slice(0, IG_CAPTION_MAX);
-  const create = (params: Record<string, string | boolean>) => graphRequest<{ id?: string }>(cfg, token, `${igUserId}/media`, { method: "POST", params });
+  const create = (params: Record<string, string | boolean | undefined>) => graphRequest<{ id?: string }>(cfg, token, `${igUserId}/media`, { method: "POST", params });
   const idOf = (r: { id?: string }) => {
     if (!r.id) throw new MetaError("bad_response", "Instagram no entregó el contenedor.");
     return r.id;
@@ -238,10 +278,11 @@ export async function publishToInstagram(
 
   let containerId: string;
   if (urls.length === 1) {
-    containerId = idOf(await create({ image_url: urls[0], caption }));
+    containerId = idOf(await create({ image_url: urls[0], caption, product_tags: tags }));
   } else {
     const children: string[] = [];
-    for (const u of urls) children.push(idOf(await create({ image_url: u, is_carousel_item: true })));
+    // Un producto no se puede repetir en el mismo post: se etiqueta solo en la primera foto.
+    for (const [i, u] of urls.entries()) children.push(idOf(await create({ image_url: u, is_carousel_item: true, product_tags: i === 0 ? tags : undefined })));
     for (const c of children) await waitReady(cfg, token, c, sleep);
     containerId = idOf(await create({ media_type: "CAROUSEL", children: children.join(","), caption }));
   }

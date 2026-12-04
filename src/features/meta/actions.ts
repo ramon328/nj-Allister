@@ -9,11 +9,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
 import type { Json } from "@/lib/supabase/database.types";
-import { isAuthError, MetaError, revokeMetaToken, PUBLISH_SCOPES } from "@/lib/meta/graph";
-import { IG_CAPTION_MAX, IG_CAROUSEL_MAX, publishToInstagram, type MetaPixel } from "@/lib/meta/api";
+import { isAuthError, MetaError, revokeMetaToken, PUBLISH_SCOPES, TAG_SCOPES } from "@/lib/meta/graph";
+import { findTaggableProduct, IG_CAPTION_MAX, IG_CAROUSEL_MAX, publishToInstagram, type IgTaggableProduct, type MetaPixel } from "@/lib/meta/api";
 import { parseTracking } from "@/features/channels/schemas";
 import { saveTrackingSettings } from "@/features/channels/actions";
-import { cachedAssets, cachedPixels, getMetaConnection, getMetaToken, markNeedsReconnect, META_TAG, metaErrorMessage, metaSetup, requireMetaConfig } from "./server";
+import { cachedAssets, cachedIgShopping, cachedPixels, getMetaConnection, getMetaToken, markNeedsReconnect, META_TAG, metaErrorMessage, metaSetup, requireMetaConfig } from "./server";
 
 export type MetaActionResult = { ok: boolean; message: string; permalink?: string | null };
 
@@ -154,7 +154,47 @@ const publishSchema = z.object({
   productId: z.uuid(),
   images: z.array(z.string().trim().min(1).max(1000)).min(1).max(IG_CAROUSEL_MAX),
   caption: z.string().trim().min(1, "Escribe el texto del post.").max(IG_CAPTION_MAX),
+  tag: z.boolean().default(false),
 });
+
+export type TagCheck = { ok: boolean; ready: boolean; message: string };
+
+type Conn = NonNullable<Awaited<ReturnType<typeof getMetaConnection>>["conn"]>;
+
+/** Busca el producto de la tienda en el catálogo de Instagram (retailer_id = SKU o UUID, igual que el feed). */
+async function resolveTag(conn: Conn, product: { id: string; sku: string | null }): Promise<{ product: IgTaggableProduct | null; message: string | null }> {
+  if (!conn.ig_user_id) return { product: null, message: "Elige la cuenta de Instagram de Allister en la vista de Meta." };
+  if (!TAG_SCOPES.every((sc) => conn.granted_scopes.includes(sc))) return { product: null, message: "Falta el permiso para etiquetar productos. Reconecta Meta y acepta “Etiquetar productos” y “Administrar catálogos”." };
+  const shopping = await cachedIgShopping(conn.ig_user_id);
+  if (!shopping.eligible) return { product: null, message: "Tu Instagram aún no puede etiquetar productos: necesita una tienda de Instagram aprobada (Commerce Manager)." };
+  const catalog = shopping.catalogs[0];
+  if (!catalog) return { product: null, message: "El Instagram no tiene un catálogo disponible. Conecta el catálogo en Commerce Manager." };
+  const cfg = requireMetaConfig();
+  const token = await getMetaToken();
+  if (!token) return { product: null, message: "Conecta Meta primero." };
+  const hit = await findTaggableProduct(cfg, token, conn.ig_user_id, catalog.id, product.sku || product.id);
+  if (!hit) return { product: null, message: `Este producto no está en el catálogo “${catalog.name}”. Revisa que el feed de Meta esté conectado en Commerce Manager.` };
+  if (hit.reviewStatus && hit.reviewStatus !== "approved") return { product: hit, message: `Meta aún no aprueba este producto para etiquetas (estado: ${hit.reviewStatus}). La etiqueta no se vería.` };
+  return { product: hit, message: null };
+}
+
+/** ¿Se puede etiquetar este producto en el post? (lo muestra el formulario al elegir el producto) */
+export async function checkInstagramProductTag(productId: unknown): Promise<TagCheck> {
+  if (!(await admin())) return { ok: false, ready: false, message: "No tienes permiso." };
+  const id = z.uuid().safeParse(productId);
+  if (!id.success) return { ok: false, ready: false, message: "Producto inválido." };
+  const { conn } = await getMetaConnection();
+  if (!conn?.hasToken || conn.needs_reconnect) return { ok: false, ready: false, message: "Conecta Meta primero." };
+  const { data: product } = await createAdminClient().from("products").select("id, sku").eq("id", id.data).maybeSingle();
+  if (!product) return { ok: false, ready: false, message: "Producto no encontrado." };
+  try {
+    const r = await resolveTag(conn, product);
+    return r.message ? { ok: true, ready: false, message: r.message } : { ok: true, ready: true, message: "Se etiquetará el producto: al tocar la foto, se ve el precio y el enlace a la tienda." };
+  } catch (e) {
+    if (isAuthError(e)) await markNeedsReconnect(e instanceof Error ? e.message : "Token inválido");
+    return { ok: false, ready: false, message: metaErrorMessage(e) };
+  }
+}
 
 const absolute = (u: string) => (u.startsWith("/") ? `${publicEnv.siteUrl}${u}` : u);
 
@@ -196,7 +236,7 @@ export async function publishProductToInstagram(input: unknown): Promise<MetaAct
   if (!me) return { ok: false, message: "No tienes permiso." };
   const parsed = publishSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Datos inválidos." };
-  const { productId, images, caption } = parsed.data;
+  const { productId, images, caption, tag } = parsed.data;
 
   const { conn } = await getMetaConnection();
   if (!conn?.hasToken) return { ok: false, message: "Conecta Meta primero." };
@@ -208,20 +248,27 @@ export async function publishProductToInstagram(input: unknown): Promise<MetaAct
   const { data: allowed } = await db.rpc("rate_allow", { p_key: `ig_publish:${me.id}`, p_max: 5, p_window_min: 60, p_max_day: 20 });
   if (allowed !== true) return { ok: false, message: "Demasiadas publicaciones seguidas. Espera un rato." };
 
-  const { data: product } = await db.from("products").select("id, name, image_url, gallery_images").eq("id", productId).maybeSingle();
+  const { data: product } = await db.from("products").select("id, name, sku, image_url, gallery_images").eq("id", productId).maybeSingle();
   if (!product) return { ok: false, message: "Producto no encontrado." };
   const gallery = new Set([product.image_url, ...(product.gallery_images ?? [])].filter((x): x is string => Boolean(x)));
   if (images.some((u) => !gallery.has(u))) return { ok: false, message: "Solo se pueden publicar fotos de la galería del producto." };
 
-  const args: Json = { producto: product.name, product_id: product.id, imagenes: images.length, cuenta: conn.ig_username ?? conn.ig_user_id };
+  const args: Json = { producto: product.name, product_id: product.id, imagenes: images.length, cuenta: conn.ig_username ?? conn.ig_user_id, etiqueta: tag };
   try {
     const cfg = requireMetaConfig();
     const token = await getMetaToken();
     if (!token) return { ok: false, message: "Conecta Meta primero." };
+    // Si pidió etiquetar y no se puede, no publica: mejor avisar que publicar sin la etiqueta esperada.
+    let productIds: string[] = [];
+    if (tag) {
+      const t = await resolveTag(conn, product);
+      if (t.message || !t.product) return { ok: false, message: `${t.message ?? "No se pudo etiquetar."} Desmarca “Etiquetar producto” para publicar sin etiqueta.` };
+      productIds = [t.product.productId];
+    }
     const urls: string[] = [];
     for (const u of images) urls.push(await toPublicJpeg(u));
-    const r = await publishToInstagram(cfg, token, conn.ig_user_id, { imageUrls: urls, caption });
-    await audit(me, `Publicó “${product.name}” en Instagram (${images.length} foto${images.length > 1 ? "s" : ""})`, args, true, { media_id: r.mediaId, permalink: r.permalink });
+    const r = await publishToInstagram(cfg, token, conn.ig_user_id, { imageUrls: urls, caption, productIds });
+    await audit(me, `Publicó “${product.name}” en Instagram (${images.length} foto${images.length > 1 ? "s" : ""}${productIds.length ? ", con etiqueta de producto" : ""})`, args, true, { media_id: r.mediaId, permalink: r.permalink });
     revalidateTag(META_TAG, { expire: 0 });
     return { ok: true, message: "Publicado en Instagram.", permalink: r.permalink };
   } catch (e) {
