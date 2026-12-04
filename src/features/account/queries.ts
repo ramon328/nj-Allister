@@ -35,8 +35,26 @@ export type MyOrder = Pick<OrderView, "id" | "number" | "status" | "total_clp" |
   items: Pick<OrderItemRow, "name" | "image_url" | "quantity">[];
 };
 
+/**
+ * Como Shopify: los pedidos hechos como invitado con el correo de la cuenta pasan a la cuenta.
+ * Solo si Supabase confirmó ese correo (si no, alguien podría registrarse con un correo ajeno y ver
+ * sus pedidos). Idempotente; una vez por request.
+ */
+export const claimGuestOrders = cache(async (userId: string): Promise<void> => {
+  try {
+    const admin = createAdminClient();
+    const { data } = await admin.auth.admin.getUserById(userId);
+    const email = data.user?.email?.trim().toLowerCase();
+    if (!email || !data.user?.email_confirmed_at) return;
+    await admin.from("orders").update({ user_id: userId }).is("user_id", null).ilike("guest_email", email.replace(/[\\%_]/g, (m) => `\\${m}`));
+  } catch (e) {
+    console.error("[cuenta] asociar pedidos de invitado", e instanceof Error ? e.message : e);
+  }
+});
+
 /** Pedidos vinculados a la cuenta (orders.user_id), con miniaturas. Service role filtrado por el id verificado. */
 export async function listMyOrders(userId: string, limit = 50): Promise<MyOrder[]> {
+  await claimGuestOrders(userId);
   const admin = createAdminClient();
   const { data: orders } = await admin
     .from("orders_view")
@@ -57,6 +75,7 @@ export async function listMyOrders(userId: string, limit = 50): Promise<MyOrder[
 
 /** Conteo de pedidos de la cuenta (para las cifras del perfil). */
 export async function countMyOrders(userId: string): Promise<number> {
+  await claimGuestOrders(userId);
   const { count } = await createAdminClient().from("orders").select("id", { count: "exact", head: true }).eq("user_id", userId);
   return count ?? 0;
 }
