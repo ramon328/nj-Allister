@@ -34,6 +34,12 @@ export type CatalogFilters = {
 };
 export const PAGE_SIZE = 24;
 
+/** Orden por % de descuento (mayor primero), agotados al final; empate por id para que la paginación sea estable. */
+export function sortByDiscount<T extends { id: string; price_clp: number; compare_price_clp: number | null; stock: number }>(items: T[]): T[] {
+  const pct = (p: T) => (p.compare_price_clp && p.compare_price_clp > p.price_clp ? (p.compare_price_clp - p.price_clp) / p.compare_price_clp : 0);
+  return [...items].sort((a, b) => Number(b.stock > 0) - Number(a.stock > 0) || pct(b) - pct(a) || a.id.localeCompare(b.id));
+}
+
 export async function listProducts(f: CatalogFilters): Promise<{ items: ProductCard[]; total: number }> {
   const supabase = createPublicClient();
   let ids: string[] | null = null;
@@ -66,9 +72,14 @@ export async function listProducts(f: CatalogFilters): Promise<{ items: ProductC
     const sorted = (data ?? []).sort((a, b) => Number(b.stock > 0) - Number(a.stock > 0) || rank(a.id) - rank(b.id));
     return { items: sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: count ?? sorted.length };
   }
+  // "Mayor descuento" = mayor % de rebaja (no el precio anterior más alto): se ordena aquí, el catálogo cabe en memoria.
+  if (f.sort === "oferta") {
+    const { data, count } = await q.order("id", { ascending: true });
+    const sorted = sortByDiscount(data ?? []);
+    return { items: sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: count ?? sorted.length };
+  }
   if (f.sort === "precio-asc") q = q.order("price_clp", { ascending: true });
   else if (f.sort === "precio-desc") q = q.order("price_clp", { ascending: false });
-  else if (f.sort === "oferta") q = q.order("compare_price_clp", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
   else q = q.order("stock", { ascending: false }).order("featured", { ascending: false }).order("created_at", { ascending: false });
   // Desempate único: sin él, productos con el mismo precio/fecha se repiten o se pierden entre páginas.
   q = q.order("id", { ascending: true });
