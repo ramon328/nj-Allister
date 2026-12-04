@@ -6,7 +6,7 @@ import { Card, PageHeader } from "@/features/admin/ui/page";
 import { formatCLP } from "@/lib/format";
 import s from "@/features/analytics/ui/analytics.module.css";
 
-export const metadata = { title: "Analíticas · Admin" };
+export const metadata = { title: "Informes y estadísticas · Admin" };
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
@@ -15,7 +15,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   return (
     <div className={s.root}>
       <PageHeader
-        title="Analíticas"
+        title="Informes y estadísticas"
         subtitle="Ventas pagadas (pagado, preparando, enviado o entregado), en hora de Chile."
         secondary={
           <nav className={s.range} aria-label="Período">

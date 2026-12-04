@@ -22,7 +22,7 @@ const STATIC: Entry[] = [
   { id: "p-collections", group: "Páginas", title: "Colecciones", href: "/admin/colecciones", icon: "box" },
   { id: "p-inventory", group: "Páginas", title: "Inventario", href: "/admin/productos/inventario", icon: "box", keywords: "stock" },
   { id: "p-customers", group: "Páginas", title: "Clientes", href: "/admin/clientes", icon: "customers" },
-  { id: "p-analytics", group: "Páginas", title: "Analíticas", href: "/admin/analiticas", icon: "analytics", keywords: "reportes ventas" },
+  { id: "p-analytics", group: "Páginas", title: "Informes y estadísticas", href: "/admin/analiticas", icon: "analytics", keywords: "reportes ventas" },
   { id: "p-discounts", group: "Páginas", title: "Descuentos", href: "/admin/descuentos", icon: "discounts" },
   { id: "p-marketing", group: "Páginas", title: "Marketing · Canales", href: "/admin/canales", icon: "marketing", keywords: "meta tiktok pixel" },
   { id: "p-mail", group: "Páginas", title: "Correo", href: "/admin/correo", icon: "mail", keywords: "gmail plantillas" },

@@ -112,9 +112,9 @@ export async function metaSocialStatus(): Promise<MetaSocialStatus> {
   const setup = metaSetup();
   if (!setup.cfg) return { connected: false, reason: "La app de Meta no está configurada en el servidor.", igUsername: null, adAccount: null };
   const { conn } = await getMetaConnection().catch(() => ({ conn: null }));
-  if (!conn?.hasToken || !conn.fb_user_id) return { connected: false, reason: "Meta aún no está conectado. Conéctalo en Marketing → Meta con la cuenta que administra el Instagram y los anuncios de Allister.", igUsername: null, adAccount: null };
-  if (conn.needs_reconnect) return { connected: false, reason: "La conexión con Meta expiró. Vuelve a conectar en Marketing → Meta.", igUsername: conn.ig_username, adAccount: conn.ad_account_name };
-  if (!conn.ig_user_id && !conn.ad_account_id) return { connected: false, reason: "Elige la cuenta de Instagram o la cuenta publicitaria en Marketing → Meta.", igUsername: null, adAccount: null };
+  if (!conn?.hasToken || !conn.fb_user_id) return { connected: false, reason: "Meta aún no está conectado. Conéctalo en Canales de ventas → Facebook & Instagram con la cuenta que administra el Instagram y los anuncios de Allister.", igUsername: null, adAccount: null };
+  if (conn.needs_reconnect) return { connected: false, reason: "La conexión con Meta expiró. Vuelve a conectar en Canales de ventas → Facebook & Instagram.", igUsername: conn.ig_username, adAccount: conn.ad_account_name };
+  if (!conn.ig_user_id && !conn.ad_account_id) return { connected: false, reason: "Elige la cuenta de Instagram o la cuenta publicitaria en Canales de ventas → Facebook & Instagram.", igUsername: null, adAccount: null };
   return { connected: true, reason: null, igUsername: conn.ig_username, adAccount: conn.ad_account_name };
 }
 

@@ -86,7 +86,7 @@ export default async function AdminHome() {
         <div className={s.stat}><span>Ventas hoy</span><strong>{formatCLP(a30.today.sales)}</strong><small>{a30.today.orders} {a30.today.orders === 1 ? "pedido" : "pedidos"}</small></div>
         <Link href="/admin/analiticas" className={s.stat}><span>Ventas 30 días</span><strong>{formatCLP(a30.sales.value)}</strong><small>{a30.orders.value} {a30.orders.value === 1 ? "pedido pagado" : "pedidos pagados"}</small></Link>
         <Link href="/admin/pedidos?vista=sin-preparar" className={s.stat}><span>Por preparar</span><strong>{toFulfil}</strong><small>{counts.shipped} {counts.shipped === 1 ? "enviado" : "enviados"} en camino</small></Link>
-        <Link href="/admin/analiticas" className={s.stat}><span>Ticket promedio 30 días</span><strong>{a30.aov.value ? formatCLP(a30.aov.value) : "—"}</strong><small>{a30.units.value} unidades vendidas</small></Link>
+        <Link href="/admin/analiticas" className={s.stat}><span>Ticket promedio 30 días</span><strong>{a30.aov.value ? formatCLP(a30.aov.value) : "—"}</strong><small>sobre {a30.orders.value} {a30.orders.value === 1 ? "pedido" : "pedidos"}</small></Link>
       </section>
       {/* Una sola columna centrada, como el Inicio de Shopify: guía de configuración, pendientes y feed. */}
       <div className={s.feed}>
@@ -132,7 +132,7 @@ export default async function AdminHome() {
             <Link href="/admin/descuentos" className={s.link}><Icon name="discounts" />Crear descuento</Link>
             <Link href="/admin/productos/importar" className={s.link}><Icon name="products" />Importar</Link>
             <Link href="/admin/clientes" className={s.link}><Icon name="customers" />Clientes</Link>
-            <Link href="/admin/analiticas" className={s.link}><Icon name="analytics" />Analíticas</Link>
+            <Link href="/admin/analiticas" className={s.link}><Icon name="analytics" />Informes y estadísticas</Link>
             <Link href="/admin/pagos" className={s.link}><Icon name="card" />Pagos</Link>
           </div>
         </Card>

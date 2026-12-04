@@ -24,6 +24,7 @@ test.describe("Pagos · Flow (admin)", () => {
     await expect(card.getByText(/^(Producción|Sandbox \(pruebas\))$/)).toBeVisible();
     // Prueba en vivo con una consulta firmada de solo lectura.
     await expect(card.getByText("Credenciales válidas")).toBeVisible({ timeout: 20_000 });
+    await card.getByText("Detalles técnicos (para soporte)").click();
     await expect(card.getByText(/\/api\/webhooks\/flow$/)).toBeVisible();
     await expect(card.getByText(/\/api\/flow\/retorno$/)).toBeVisible();
     await expect(card.getByText(/\/api\/webhooks\/flow-refund$/)).toBeVisible();

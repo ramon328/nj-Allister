@@ -127,15 +127,20 @@ function KlaviyoCard() {
         {tone === "ok" ? <Badge tone="ok">Conectado</Badge> : tone === "warn" ? <Badge tone="warn">Incompleto</Badge> : <Badge tone="warn">Sin configurar</Badge>}
       </div>
       <p className="muted">
-        Campañas, plantillas y flujos (carrito abandonado, bienvenida, post-compra) se arman en Klaviyo. La tienda le envía visitas a productos, agregados al carro y pedidos
-        (Started Checkout, Placed Order, Ordered Product, Fulfilled Order, Cancelled Order). Los correos de pedido siguen saliendo por Gmail.
+        {tone === "ok"
+          ? "Conectado. Las campañas y los correos automáticos (carrito abandonado, bienvenida, después de la compra) se arman en Klaviyo; la tienda le avisa de cada visita, carro y pedido."
+          : "Sirve para enviar campañas de correo y correos automáticos (carrito abandonado, bienvenida, después de la compra). Lo activa soporte técnico con las llaves de tu cuenta de Klaviyo."}
       </p>
+      <details className="techinfo">
+        <summary>Detalles técnicos (para soporte)</summary>
+        <p>Eventos que envía la tienda: Started Checkout, Placed Order, Ordered Product, Fulfilled Order, Cancelled Order. Los correos de pedido siguen saliendo por Gmail.</p>
       <ul className="internal-notes">
         <li><strong>Llave privada</strong> (<code>KLAVIYO_PRIVATE_KEY</code>): {hasKey ? "configurada" : "falta"}. Klaviyo → Settings → API keys → Create Private API Key, con acceso de escritura a Events, Profiles, Lists y Subscriptions (y lectura de Accounts para probar la conexión).</li>
         <li><strong>Site ID / clave pública</strong> (<code>NEXT_PUBLIC_KLAVIYO_SITE_ID</code>): {siteId ? <code>{siteId}</code> : "falta"}. Está en Settings → API keys → Public API key (6 caracteres). Carga klaviyo.js para formularios y eventos del sitio.</li>
         <li><strong>Lista del newsletter</strong> (<code>KLAVIYO_LIST_ID</code>, opcional): {listId ? <code>{listId}</code> : "sin definir"}. Audience → Lists & segments → la lista → Settings → List ID.</li>
         <li>Las variables se cargan en Vercel (Settings → Environment Variables) y requieren un nuevo deploy.</li>
       </ul>
+      </details>
       {hasKey ? <KlaviyoControls /> : null}
     </article>
   );

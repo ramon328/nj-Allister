@@ -177,7 +177,7 @@
   border-radius: 0.75rem; background: var(--cream);
   padding: 1.25rem clamp(1rem, 3vw, 2rem) 5rem;
 }
-.content { max-width: 75rem; margin: 0 auto; }
+.content { max-width: 75rem; margin: 0 auto; padding-bottom: 5.5rem; } /* espacio para el botón del asistente */
 
 /* Títulos de página del panel: escala de herramienta. */
 :global(.admin__main) :global(h1.h2) { font-size: 1.25rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
@@ -331,3 +331,23 @@
 .shell :global(.chip):hover { background: #f1f1f1; color: #303030; }
 .shell :global(.chip.is-on) { background: #ebebeb; color: #303030; font-weight: 600; }
 .topEnd { display: flex; align-items: center; gap: 0.15rem; }
+
+/* Celular: cada fila de tabla pasa a tarjeta apilada (como la lista móvil de Shopify), sin desplazamiento
+   horizontal. La cabecera queda solo para lectores de pantalla. */
+@media (max-width: 640px) {
+  .shell :global(.atable-wrap) { overflow-x: visible; }
+  .shell :global(.atable-wrap .atable) { min-width: 0; }
+  .shell :global(.atable), .shell :global(.atable tbody) { display: block; }
+  .shell :global(.atable thead) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .shell :global(.atable tr) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; padding: 0.85rem 0.9rem; border-bottom: 1px solid #ebebeb; }
+  .shell :global(.atable tr:last-child) { border-bottom: 0; }
+  .shell :global(.atable td) { display: block; padding: 0; border: 0; text-align: left; }
+  .shell :global(.atable td:empty) { display: none; }
+  /* La celda principal (enlace o nombre) toma el ancho junto a la foto/casilla; el resto fluye debajo. */
+  .shell :global(.atable td:has(> a, > strong)) { flex: 1 1 10rem; min-width: 0; }
+  .shell :global(.atable td.atable__empty) { flex: 1 1 100%; }
+  .shell :global(.atable__img) { width: auto; }
+  .shell :global(.atable tr.is-low) { background: rgba(201, 87, 63, 0.06); }
+  .shell :global(.atable tr.is-low td) { background: none; }
+  .shell :global(.atable .stockinline)::before { content: "Disponible"; font-size: 0.75rem; color: #616161; }
+}

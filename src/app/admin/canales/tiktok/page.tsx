@@ -59,7 +59,15 @@ export default async function TikTokChannelPage({ searchParams }: { searchParams
       {sp.error && ERRORS[sp.error] ? <Banner tone="error">{ERRORS[sp.error]}</Banner> : null}
       {loadError ? <Banner tone="error">No se pudo leer la conexión. Revisa que la migración 0016 esté aplicada.</Banner> : null}
 
-      {!ready ? <SetupChecklist missing={setup.missing} keyReady={setup.keyReady} scopes={setup.accountScopes} /> : null}
+      {!ready ? (
+        <>
+          <Banner tone="info">TikTok todavía no está activado en la tienda. Lo activa soporte técnico una sola vez; después aquí podrás conectar tu cuenta con un botón y ver tus anuncios y videos.</Banner>
+          <details className="techinfo">
+            <summary>Detalles técnicos (para soporte)</summary>
+            <SetupChecklist missing={setup.missing} keyReady={setup.keyReady} scopes={setup.accountScopes} />
+          </details>
+        </>
+      ) : null}
 
       {ready ? (
         <>
@@ -79,8 +87,8 @@ export default async function TikTokChannelPage({ searchParams }: { searchParams
             <RefreshTikTokButton />
           </nav>
           {tab === "ads" ? <AdsTab conn={conn} days={days} /> : <ProfileTab conn={conn} days={days} />}
-          <details>
-            <summary className="muted">Configuración de la app de TikTok</summary>
+          <details className="techinfo">
+            <summary>Detalles técnicos (para soporte)</summary>
             <SetupChecklist missing={setup.missing} keyReady={setup.keyReady} scopes={setup.accountScopes} />
           </details>
         </>

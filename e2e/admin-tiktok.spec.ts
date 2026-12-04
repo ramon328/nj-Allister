@@ -10,6 +10,9 @@ test.describe("Admin · TikTok", () => {
     test.skip(CONFIGURED, "La app de TikTok está configurada en este entorno.");
     await page.goto("/admin/canales/tiktok");
     await expect(page.getByRole("heading", { level: 1, name: "TikTok" })).toBeVisible();
+    // Aviso simple para la dueña; la guía técnica queda plegada.
+    await expect(page.getByText(/TikTok todavía no está activado/)).toBeVisible();
+    await page.getByText("Detalles técnicos (para soporte)").click();
     await expect(page.getByRole("heading", { name: /Configurar TikTok/ })).toBeVisible();
     await expect(page.getByText("/api/admin/tiktok/callback").first()).toBeVisible();
     await expect(page.getByText("TIKTOK_APP_ID", { exact: true })).toBeVisible();

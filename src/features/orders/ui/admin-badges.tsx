@@ -6,7 +6,7 @@ type Tone = "neutral" | "ok" | "warn" | "bad" | "info";
 
 export function paymentStatus(o: Pick<OrderView, "status" | "paid_at" | "payment_state">): { label: string; tone: Tone } {
   if (o.paid_at || ["paid", "preparing", "shipped", "delivered"].includes(o.status)) return { label: "Pagado", tone: "ok" };
-  if (o.status === "cancelled") return { label: "Anulado", tone: "neutral" };
+  if (o.status === "cancelled") return { label: "Sin cobrar", tone: "neutral" };
   if (o.payment_state === "processing") return { label: "En revisión", tone: "info" };
   return { label: "Pendiente", tone: "warn" };
 }

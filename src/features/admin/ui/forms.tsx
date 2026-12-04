@@ -79,7 +79,7 @@ export function SettingsForm({ s }: { s: ShopSettingsRow }) {
     <form action={action} className="aform" noValidate id="settings-form" ref={formRef} onChange={onChange}>
       <div className="aform__grid">
         <Field label="Costo de despacho (CLP)" name="shipping_clp" error={fe.shipping_clp}><Input name="shipping_clp" type="number" min={0} inputMode="numeric" defaultValue={s.shipping_clp} error={fe.shipping_clp} /></Field>
-        <Field label="Envío gratis desde (CLP)" name="free_shipping_min_clp" error={fe.free_shipping_min_clp}><Input name="free_shipping_min_clp" type="number" min={0} inputMode="numeric" defaultValue={s.free_shipping_min_clp} error={fe.free_shipping_min_clp} /></Field>
+        <Field label="Envío gratis desde (CLP)" name="free_shipping_min_clp" hint="Pon 0 para que el envío sea gratis en todas las compras." error={fe.free_shipping_min_clp}><Input name="free_shipping_min_clp" type="number" min={0} inputMode="numeric" defaultValue={s.free_shipping_min_clp} error={fe.free_shipping_min_clp} /></Field>
         <Field label="WhatsApp (solo números, con 56)" name="whatsapp" hint="Es el mismo de Contenido del sitio → Marca y contacto (se sincronizan)." error={fe.whatsapp}><Input name="whatsapp" inputMode="numeric" defaultValue={s.whatsapp ?? ""} error={fe.whatsapp} /></Field>
       </div>
       <Field label="Barra de anuncios (una frase por línea)" name="announcement" error={fe.announcement}><Textarea name="announcement" rows={4} defaultValue={s.announcement.join("\n")} error={fe.announcement} /></Field>

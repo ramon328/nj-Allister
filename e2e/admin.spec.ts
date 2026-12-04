@@ -11,7 +11,7 @@ const ROUTES: Array<[string, string, RegExp]> = [
   ["Productos", "/admin/productos", /^Productos$/],
   ["Inventario", "/admin/productos/inventario", /^Inventario$/],
   ["Clientes", "/admin/clientes", /^Clientes$/],
-  ["Informes y estadísticas", "/admin/analiticas", /^Analíticas$/],
+  ["Informes y estadísticas", "/admin/analiticas", /^Informes y estadísticas$/],
   ["Colecciones", "/admin/colecciones", /^Colecciones$/],
   ["Descuentos", "/admin/descuentos", /^Descuentos$/],
   ["Notificaciones", "/admin/correo", /^Notificaciones$/],
@@ -133,7 +133,7 @@ test.describe("Panel de administración", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Pedido ${number}`);
     await expect(page.getByRole("link", { name: "Volver a Pedidos" })).toBeVisible();
     for (const t of ["Cliente", "Cronología", "Estado y notas internas"]) await expect(page.getByRole("heading", { level: 2, name: t, exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Imprimir albarán" })).toHaveAttribute("href", /\/albaran$/);
+    await expect(page.getByRole("link", { name: "Imprimir guía de despacho" })).toHaveAttribute("href", /\/albaran$/);
   });
 
   test("productos: filtrar por tipo y buscar por SKU (vista lista)", async ({ page }) => {

@@ -45,7 +45,7 @@ export async function calendarPublishStatus(): Promise<PublishStatus> {
   const { conn } = await getMetaConnection().catch(() => ({ conn: null }));
   if (!conn?.hasToken || !conn.fb_user_id) return { canPublish: false, reason: "Instagram aún no está conectado.", igUsername: null };
   if (conn.needs_reconnect) return { canPublish: false, reason: "La conexión con Meta expiró: vuelve a conectar.", igUsername: conn.ig_username };
-  if (!conn.ig_user_id) return { canPublish: false, reason: "Falta elegir la cuenta de Instagram de Allister en Marketing → Meta.", igUsername: null };
+  if (!conn.ig_user_id) return { canPublish: false, reason: "Falta elegir la cuenta de Instagram de Allister en Canales de ventas → Facebook & Instagram.", igUsername: null };
   if (!conn.granted_scopes.some((s) => (PUBLISH_SCOPES as readonly string[]).includes(s))) return { canPublish: false, reason: "Falta el permiso para publicar contenido: reconecta Meta y acéptalo.", igUsername: conn.ig_username };
   return { canPublish: true, reason: null, igUsername: conn.ig_username };
 }

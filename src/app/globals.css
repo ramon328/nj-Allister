@@ -2583,3 +2583,10 @@ body:has(.teditor) .asist-bubble { display: none; }
 /* "Cambios sin guardar": punto amarillo, como el aviso de Shopify. */
 .teditor .tstatus.is-unsaved { color: #4f4700; }
 .teditor .tstatus.is-unsaved::before { background: #e8b400; animation: none; }
+
+/* Información para soporte técnico, plegada para que la dueña no la tenga encima. */
+.techinfo { margin-top: 0.75rem; font-size: 0.8125rem; color: var(--ink-3); }
+.techinfo > summary { cursor: pointer; width: fit-content; color: var(--ink-3); font-weight: 500; }
+.techinfo > summary:hover { color: var(--ink); }
+.techinfo[open] > summary { margin-bottom: 0.6rem; }
+.techinfo p, .techinfo li { overflow-wrap: anywhere; }

@@ -102,15 +102,6 @@ function ConnectionCard({ conn, connected, setup, redirectUri }: { conn: MetaCon
           ) : null}
           {connected && conn ? <DisconnectMetaButton name={conn.fb_user_name ?? "Meta"} /> : null}
         </div>
-        {!connected && canConnect ? (
-          <p className="muted">
-            <small>
-              La app de Meta está en modo desarrollo: solo pueden conectar las cuentas de Facebook con rol en la app. Si Facebook muestra
-              “Función no disponible” o “App no activa”, conecta con la cuenta de quien administra la integración; esa cuenta debe tener
-              acceso a la página, al Instagram y a la cuenta publicitaria de Allister (Meta Business Suite → Configuración → Personas).
-            </small>
-          </p>
-        ) : null}
       </div>
 
       {setup.missing.length ? (
@@ -129,7 +120,17 @@ function ConnectionCard({ conn, connected, setup, redirectUri }: { conn: MetaCon
           {missingScopes.length ? <Banner tone="warn">Faltan: {missingScopes.join(", ")}. Reconecta y acepta todos los permisos.</Banner> : null}
         </details>
       ) : (
-        <p className="muted"><small>URI de redirección de este entorno (debe estar en Facebook Login → “URI de redireccionamiento de OAuth válidos”): <code>{redirectUri}</code></small></p>
+        <details className="techinfo">
+          <summary>Detalles técnicos (para soporte)</summary>
+          {canConnect ? (
+            <p>
+              La app de Meta está en modo desarrollo: solo pueden conectar las cuentas de Facebook con rol en la app. Si Facebook muestra
+              “Función no disponible” o “App no activa”, conecta con la cuenta de quien administra la integración; esa cuenta debe tener
+              acceso a la página, al Instagram y a la cuenta publicitaria de Allister (Meta Business Suite → Configuración → Personas).
+            </p>
+          ) : null}
+          <p>URI de redirección de este entorno (debe estar en Facebook Login → “URI de redireccionamiento de OAuth válidos”): <code>{redirectUri}</code></p>
+        </details>
       )}
     </section>
   );

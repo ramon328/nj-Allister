@@ -66,6 +66,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               <EmptyState title="No hay pedidos con estos filtros." compact action={<Link href="/admin/pedidos" className={btn.secondary}>Ver todos los pedidos</Link>}>Prueba con otro número, correo o estado.</EmptyState>
             ) : view === "sin-preparar" ? (
               <EmptyState title="Todo despachado" compact>No hay pedidos pagados esperando preparación. Cuando entre una venta aparecerá aquí.</EmptyState>
+            ) : view === "sin-pagar" ? (
+              <EmptyState title="No hay pedidos esperando pago" compact>Cuando alguien haga un pedido y no lo pague aún, aparecerá aquí. Se cancelan solos a las 48 h.</EmptyState>
+            ) : view === "enviados" ? (
+              <EmptyState title="No hay pedidos en camino" compact>Los pedidos que marques como enviados aparecerán aquí hasta que se entreguen.</EmptyState>
             ) : (
               <EmptyState title="Aún no hay pedidos en esta vista" action={<a href="/" target="_blank" rel="noopener" className={btn.secondary}>Ver tienda</a>}>Los pedidos aparecen aquí apenas un cliente compra en la tienda.</EmptyState>
             )

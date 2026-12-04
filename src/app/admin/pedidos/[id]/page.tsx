@@ -40,7 +40,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         back={{ href: "/admin/pedidos", label: "Pedidos" }}
         meta={<><PaymentBadge order={o} /><FulfillmentBadge order={o} /></>}
         subtitle={`${formatDateTime(o.created_at)} · Tienda online`}
-        secondary={<a href={`/admin/pedidos/${o.id}/albaran`} className={btn.secondary} target="_blank" rel="noopener"><Icon name="print" />Imprimir albarán</a>}
+        secondary={<a href={`/admin/pedidos/${o.id}/albaran`} className={btn.secondary} target="_blank" rel="noopener"><Icon name="print" />Imprimir guía de despacho</a>}
         more={[
           { label: "Ver como cliente", href: `/pedido/${o.id}?k=${o.guest_token}`, icon: "external", external: true },
           { label: "Ver en Pagos", href: `/admin/pagos?q=${o.number}`, icon: "card" },

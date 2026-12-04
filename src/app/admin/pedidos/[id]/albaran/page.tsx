@@ -8,9 +8,9 @@ import { btn } from "@/features/admin/ui/page";
 import { Icon } from "@/features/admin/ui/icons";
 import s from "@/features/orders/ui/packing-slip.module.css";
 
-export const metadata = { title: "Albarán · Admin" };
+export const metadata = { title: "Guía de despacho · Admin" };
 
-/** Albarán (packing slip) imprimible: qué va en la caja y a dónde, sin precios. */
+/** Guía de despacho (packing slip) imprimible: qué va en la caja y a dónde, sin precios. */
 export default async function PackingSlipPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) notFound();
@@ -24,7 +24,7 @@ export default async function PackingSlipPage({ params }: { params: Promise<{ id
         <Link href={`/admin/pedidos/${o.id}`} className={btn.plain}><Icon name="arrow-left" />Volver al pedido</Link>
         <PrintButton />
       </div>
-      <article className={s.slip} aria-label={`Albarán del pedido #${o.number}`}>
+      <article className={s.slip} aria-label={`Guía de despacho del pedido #${o.number}`}>
         <header className={s.top}>
           <img src="/assets/web/logo.png" alt="Allister Eyewear" width={115} height={44} />
           <p className={s.num}><span className={s.label}>Pedido</span><strong>#{o.number}</strong>{formatDate(o.created_at)}</p>

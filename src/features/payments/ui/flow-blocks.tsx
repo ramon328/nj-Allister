@@ -46,12 +46,15 @@ export function FlowConnectionCard() {
         <div><dt>Ambiente</dt><dd>{env === "production" ? <Badge tone="info">Producción</Badge> : <Badge tone="warn">Sandbox (pruebas)</Badge>}</dd></div>
         <div><dt>Prueba en vivo</dt><dd className="paycard__live">{configured ? <Suspense fallback={<span className="skel skel--tag" aria-label="Consultando a Flow…" />}><LiveCheck /></Suspense> : <Badge>No aplica</Badge>}</dd></div>
       </dl>
+      <details className="techinfo">
+        <summary>Detalles técnicos (para soporte)</summary>
       <div className="paycard__urls">
         <CopyField label="URL de confirmación (webhook)" value={urls.webhook} />
         <CopyField label="URL de retorno" value={urls.retorno} />
         <CopyField label="URL de aviso de reembolsos" value={urls.reembolsos} />
       </div>
       {local ? <p className="muted paycard__note">Estas URL apuntan a {publicEnv.siteUrl}: Flow no puede avisar a una dirección local. En producción deben empezar con https://.</p> : null}
+      </details>
     </section>
   );
 }

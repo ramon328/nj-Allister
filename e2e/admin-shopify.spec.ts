@@ -109,7 +109,7 @@ test.describe("Panel estilo Shopify", () => {
     test.skip((await link.count()) === 0, "No hay pedidos.");
     const href = await link.getAttribute("href");
     await page.goto(`${href}/albaran`);
-    const slip = page.getByRole("article", { name: /^Albarán del pedido #\d+$/ });
+    const slip = page.getByRole("article", { name: /^Guía de despacho del pedido #\d+$/ });
     await expect(slip).toBeVisible();
     await expect(slip.getByText("Enviar a")).toBeVisible();
     await expect(slip.getByText(/\$\d/)).toHaveCount(0);
