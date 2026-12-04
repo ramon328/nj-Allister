@@ -8,6 +8,8 @@ import { Icon } from "./icons";
 import { NAV, NAV_CHANNELS, NAV_FOOT, NAV_SETTINGS, currentLeaf, isSettingsPath, type NavItem, type NavLeaf } from "./nav-config";
 import { CommandPalette } from "./command-palette";
 import { Toaster } from "./toast";
+import { NotificationBell } from "./notifications";
+import type { AdminNotification } from "../notifications";
 import s from "./shell.module.css";
 
 const ROLE_LABEL: Record<AppRole, string> = { superadmin: "Superadmin", admin: "Administrador", customer: "Cliente" };
@@ -19,7 +21,7 @@ export type ShellCounts = { toFulfil: number; unpaid: number; alerts: number };
  * configuración y tienda/usuario abajo) y el contenido en un panel blanco redondeado.
  * En móvil queda una barra fina con el menú como cajón.
  */
-export function AdminShell({ role, email, counts, children }: { role: AppRole; email: string; counts: ShellCounts; children: ReactNode }) {
+export function AdminShell({ role, email, counts, notifications, children }: { role: AppRole; email: string; counts: ShellCounts; notifications: AdminNotification[]; children: ReactNode }) {
   const path = usePathname();
   const [drawer, setDrawer] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -59,7 +61,7 @@ export function AdminShell({ role, email, counts, children }: { role: AppRole; e
           <button type="button" className={s.iconBtn} onClick={() => setPalette(true)} aria-label="Buscar">
             <Icon name="search" />
           </button>
-          <Bell counts={counts} />
+          <NotificationBell initial={notifications} placement="down" />
         </span>
       </header>
 
@@ -106,7 +108,7 @@ export function AdminShell({ role, email, counts, children }: { role: AppRole; e
         )}
         <div className={s.account}>
           <UserMenu email={email} role={role} />
-          <Bell counts={counts} />
+          <NotificationBell initial={notifications} placement="up" />
         </div>
       </aside>
 
@@ -116,16 +118,6 @@ export function AdminShell({ role, email, counts, children }: { role: AppRole; e
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <Toaster />
     </div>
-  );
-}
-
-function Bell({ counts }: { counts: ShellCounts }) {
-  const attention = counts.toFulfil + counts.alerts;
-  return (
-    <Link href="/admin/pedidos?vista=sin-preparar" className={s.iconBtn} aria-label={attention ? `${attention} ${attention === 1 ? "pedido necesita" : "pedidos necesitan"} atención` : "Sin pedidos pendientes"} title={attention ? `${counts.toFulfil} por preparar${counts.alerts ? ` · ${counts.alerts} con alertas` : ""}` : "Todo al día"}>
-      <Icon name="bell" />
-      {attention ? <span className={s.dot} aria-hidden="true" /> : null}
-    </Link>
   );
 }
 

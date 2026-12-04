@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { AdminShell, type ShellCounts } from "@/features/admin/ui/admin-shell";
 import { AdminAssistant } from "@/features/assistant/ui/assistant";
+import { loadAdminNotifications } from "@/features/admin/notifications";
 
 export const metadata = { robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -24,10 +25,11 @@ async function shellCounts(): Promise<ShellCounts> {
 }
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const [profile, counts] = await Promise.all([requireAdmin(), shellCounts()]);
+  const profile = await requireAdmin();
+  const [counts, notifications] = await Promise.all([shellCounts(), loadAdminNotifications()]);
   return (
     <>
-      <AdminShell role={profile.role} email={profile.email} counts={counts}>{children}</AdminShell>
+      <AdminShell role={profile.role} email={profile.email} counts={counts} notifications={notifications}>{children}</AdminShell>
       <AdminAssistant userId={profile.id} />
     </>
   );
