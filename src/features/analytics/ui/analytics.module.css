@@ -21,6 +21,8 @@
 .grid { stroke: rgba(21, 19, 17, 0.07); stroke-width: 1; }
 .base { stroke: rgba(21, 19, 17, 0.25); stroke-width: 1; }
 .tick { font: 500 11px/1 var(--font-body); fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* Celular: el SVG se achica ~3x, así que el texto se agranda en unidades del dibujo y el eje Y pasa adentro, sobre cada línea. */
+@media (max-width: 640px) { .tick { font-size: 30px; } .ytick { text-anchor: start; transform: translate(12px, -16px); } }
 .cross { stroke: rgba(21, 19, 17, 0.35); stroke-width: 1; stroke-dasharray: 3 3; }
 .tip {
   position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; z-index: 2;

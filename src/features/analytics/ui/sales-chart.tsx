@@ -54,7 +54,7 @@ export function SalesChart({ data }: { data: Point[] }) {
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} className={t === 0 ? s.base : s.grid} />
-            <text x={PAD.left - 8} y={y(t)} className={s.tick} textAnchor="end" dominantBaseline="middle">{t === 0 ? "0" : `$${compact.format(t)}`}</text>
+            <text x={PAD.left - 8} y={y(t)} className={`${s.tick} ${s.ytick}`} textAnchor="end" dominantBaseline="middle">{t === 0 ? "0" : `$${compact.format(t)}`}</text>
           </g>
         ))}
         {xTicks.map((i) => (
