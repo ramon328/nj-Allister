@@ -112,7 +112,6 @@ export function PromoForm({ codes }: { codes: PromoCodeRow[] }) {
           {codes.length === 0 ? <tr><td colSpan={7} className="atable__empty">Aún no hay códigos. Usa «Crear código».</td></tr> : null}
         </tbody>
       </table></div>
-      {formOpen || dirty || state.status === "error" ? null : <div><button type="button" className="btn btn--ghost" onClick={() => setFormOpen(true)}>+ Crear código</button></div>}
       <span id="nuevo-codigo" />
       <form action={action} className="aform" noValidate id="promo-form" ref={formRef} onChange={onChange} hidden={!(formOpen || dirty || state.status === "error")}>
         <div className="aform__head"><h2 className="h4">Nuevo código</h2><p className="muted">Para editar uno existente, escribe el mismo código.</p></div>
@@ -125,7 +124,7 @@ export function PromoForm({ codes }: { codes: PromoCodeRow[] }) {
         </div>
         <label className="check"><input type="checkbox" name="active" defaultChecked /> <span>Activo</span></label>
         {state.status === "error" && state.message ? <Banner tone="error">{state.message}</Banner> : null}
-        <Btn type="submit" loading={pending}>Guardar código</Btn>
+        <div className="promo-actions"><Btn type="submit" loading={pending}>Guardar código</Btn><button type="button" className="link-underline" onClick={() => { discard(); setFormOpen(false); }}>Cancelar</button></div>
         <SaveBar dirty={dirty} pending={pending} onDiscard={discard} formId="promo-form" label="Código sin guardar" saveLabel="Guardar código" />
       </form>
     </div>

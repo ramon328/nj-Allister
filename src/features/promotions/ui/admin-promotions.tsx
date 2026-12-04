@@ -73,9 +73,7 @@ export function AdminPromotions({ promotions, collections }: { promotions: Promo
         <div id="promo-auto-form">
           <PromotionForm key={formKey} initial={editing} collections={collections} onCancel={() => edit(null)} />
         </div>
-      ) : (
-        <div><button type="button" className="btn btn--ghost" onClick={() => setCreating(true)}>+ Crear promoción automática</button></div>
-      )}
+      ) : null}
     </section>
   );
 }
