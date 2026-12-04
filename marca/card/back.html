@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tarjeta Allister — reverso</title>
+<link rel="preconnect" href="https://api.fontshare.com" crossorigin />
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@400,500,600&f[]=satoshi@300,400,500&display=swap" />
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#2a2622}
+:root{--fd:"Clash Display","Satoshi",system-ui,sans-serif;--fb:"Satoshi",system-ui,sans-serif;--ink:#151311;--cream:#f4efe7}
+.card{width:1011px;height:638px;background:#f4efe7;color:#151311;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:56px 70px 50px}
+.card__grid{position:absolute;inset:0;background:radial-gradient(circle at 15% 10%,rgba(184,135,74,.16),transparent 40%);pointer-events:none}
+.card__top{width:100%;position:relative;display:flex;align-items:center;gap:16px}
+.card__top img.i{width:44px;height:44px}
+.card__top small{font-family:var(--fd);font-size:15px;letter-spacing:.3em;text-transform:uppercase;color:rgba(21,19,17,.55)}
+.card__mid{position:relative;display:flex;flex-direction:column;align-items:center;gap:20px}
+.card__mid img.qr{width:330px;height:330px;box-shadow:0 30px 70px -30px rgba(21,19,17,.5);border-radius:24px}
+.card__mid h2{font-family:var(--fd);font-weight:500;font-size:38px;letter-spacing:-.01em}
+.card__mid p{font-family:var(--fb);font-size:22px;color:rgba(21,19,17,.62)}
+.card__foot{width:100%;position:relative;display:flex;align-items:baseline;justify-content:space-between;border-top:1px solid rgba(21,19,17,.14);padding-top:18px}
+.card__foot strong{font-family:var(--fd);font-weight:600;font-size:21px;color:#b8874a;letter-spacing:.02em}
+.card__foot span{font-family:var(--fb);font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:rgba(21,19,17,.55)}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="card__grid"></div>
+  <div class="card__top">
+    <img class="i" src="../assets/logo-icon.webp" alt="" />
+    <small>Allister Eyewear®</small>
+  </div>
+  <div class="card__mid">
+    <img class="qr" src="./qr.png" alt="Código QR" />
+    <h2>Escanea y conoce el nivel.</h2>
+    <p>Presentación de marca, colección y estándar.</p>
+  </div>
+  <div class="card__foot">
+    <strong>allister-eyewear.com</strong>
+    <span>Mm · Chile</span>
+  </div>
+</div>
+</body>
+</html>

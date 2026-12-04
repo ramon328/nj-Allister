@@ -45,7 +45,7 @@ export function Filters({ f, collections, total }: { f: CatalogFilters; collecti
           {f.sort ? <input type="hidden" name="orden" value={f.sort} /> : null}
           <input type="search" name="q" defaultValue={f.q ?? ""} placeholder="Buscar modelo o color" className="input input--sm" aria-label="Buscar" />
         </form>
-        <nav className="chips" aria-label="Ordenar">
+        <nav className="chips filters__sort" aria-label="Ordenar">
           {SORTS.map((s) => (
             <a key={s.v} href={buildHref(f, { orden: s.v })} className={`chip chip--sm chip--ghost ${(f.sort ?? "") === s.v ? "is-on" : ""}`}>{s.l}</a>
           ))}

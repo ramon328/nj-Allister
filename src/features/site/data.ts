@@ -1,42 +1,13 @@
 export const SHOP = "https://allister-eyewear.com";
 
-export const links = {
-  luxe: "/coleccion?c=luxe",
-  genA: "/coleccion?c=generacion-a",
-  azul: "/coleccion?c=filtro-azul",
-  lectura: "/coleccion?c=lectura",
-  oferta: "/coleccion?c=oferta",
-  all: "/coleccion",
-  lookbook: "/lookbook",
-  about: "/nosotros",
-  blog: `${SHOP}/blogs/news`,
-  contact: "/contacto",
-  search: "/coleccion",
-  account: "/pedido",
-  cart: "/carrito",
-  privacy: "/privacidad",
-  refund: "/terminos#cambios",
-  shipping: "/envios",
-  instagram: "https://www.instagram.com/allistereyewear/",
-  facebook: "https://www.facebook.com/allistereyewear",
-  tiktok: "https://tiktok.com/@allistereyewear",
-  whatsapp: "https://wa.me/56978792683",
-  email: "mailto:contacto@allister-eyewear.com",
-};
+/* Respaldos locales del sitio. El contenido editable (portada, menús, footer, contacto, FAQ, SEO)
+   vive en el CMS: src/features/cms (seed en defaults.ts, edición en /admin/contenido). */
 
 export const announcements = [
-  "Envío gratis por compras sobre $39.900",
-  "2x1 en anteojos de lectura magnéticos",
-  "40% OFF Colección Generación-A",
-  "20% dcto en Filtro Azul, automático en el carro",
-];
-
-export const marqueeItems = [
-  "Polarizados",
-  "Protección UV 400",
-  "3 años de garantía",
-  "Envío a todo Chile",
-  "Diseño exclusivo",
+  "2x1 en toda la tienda · Hasta el 23 de diciembre",
+  "2x1 en anteojos · Combina colecciones",
+  "Agrega 2 al carrito y lleva gratis el de menor precio",
+  "Envío gratis a todo Chile",
 ];
 
 export type Collection = {
@@ -54,20 +25,20 @@ export type Collection = {
 export const collections: Collection[] = [
   {
     id: "luxe",
-    href: links.luxe,
-    img: "/assets/web/hero-generacion-a.jpg",
-    alt: "Pareja probándose anteojos frente al mar, colección LUXE",
-    badge: "Envío gratis",
+    href: "/coleccion?c=luxe",
+    img: "/assets/web/luxe.jpg",
+    alt: "Pareja con anteojos de sol negros Allister, colección LUXE",
+    badge: "2x1",
     kicker: "Sol · 112 modelos",
     title: "LUXE",
     text: "Descubre el mundo sin reflejos. Lentes polarizados, marcos de acetato y detalles metálicos.",
   },
   {
     id: "gen",
-    href: links.genA,
+    href: "/coleccion?c=generacion-a",
     img: "/assets/web/hero-sol-sin-reflejos.jpg",
     alt: "Hombre con sombrero y anteojos de sol espejados naranja, colección Generación-A",
-    badge: "40% OFF",
+    badge: "2x1",
     badgeAccent: true,
     kicker: "Sol · 31 modelos",
     title: "Generación-A",
@@ -75,10 +46,10 @@ export const collections: Collection[] = [
   },
   {
     id: "azul",
-    href: links.azul,
+    href: "/coleccion?c=filtro-azul",
     img: "/assets/web/hero-filtro-azul.jpg",
     alt: "Pareja leyendo un libro con anteojos de filtro azul",
-    badge: "20% OFF",
+    badge: "2x1",
     badgeAccent: true,
     kicker: "Óptico · 103 modelos",
     title: "Filtro Azul",
@@ -86,7 +57,7 @@ export const collections: Collection[] = [
   },
   {
     id: "lectura",
-    href: links.lectura,
+    href: "/coleccion?c=lectura",
     img: "/assets/web/hero-lectura.jpg",
     alt: "Hombre leyendo con anteojos de lectura magnéticos",
     badge: "2x1",
@@ -97,20 +68,13 @@ export const collections: Collection[] = [
   },
   {
     id: "oferta",
-    href: links.oferta,
+    href: "/coleccion?c=oferta",
     img: "/assets/web/banner-ofertas-hombre-sombrero.jpg",
     alt: "Hombre con sombrero y anteojos espejados frente a máquinas de chicles amarillas",
-    badge: "Hasta 50%",
+    badge: "2x1",
     kicker: "Ofertas · 40 modelos",
     title: "Descuentos hasta 50% en todas las colecciones",
   },
-];
-
-export const stats = [
-  { to: 3, prefix: "", suffix: " años", label: "de garantía en cada anteojo" },
-  { to: 400, prefix: "UV ", suffix: "", label: "protección real certificada" },
-  { to: 250, prefix: "", suffix: "+", label: "modelos en catálogo" },
-  { to: 5, prefix: "", suffix: "", label: "colecciones, envío a todo Chile" },
 ];
 
 export const lookbookRowA = [
@@ -129,50 +93,4 @@ export const lookbookRowB = [
   { src: "/assets/web/ig-11.jpg", alt: "Hombre en velero con anteojos de sol" },
   { src: "/assets/web/ig-12.jpg", alt: "Mujer con anteojos de sol y helado" },
   { src: "/assets/web/ig-04.jpg", alt: "Mujer con anteojos ópticos translúcidos" },
-];
-
-export const articles = [
-  {
-    href: `${SHOP}/blogs/news/%F0%9F%91%93-lentes-polarizadas-organicas-o-polica`,
-    img: "/assets/web/blog-lentes-polarizadas.jpg",
-    date: "2026-02-04",
-    dateLabel: "4 feb 2026",
-    category: "Anteojos de sol",
-    title: "Lentes polarizadas: ¿orgánicas o policarbonato?",
-  },
-  {
-    href: `${SHOP}/blogs/calidad-de-los-cristales-o-lentes/lo-que-nadie-te-dice`,
-    img: "/assets/web/blog-lo-que-nadie-te-dice.jpg",
-    date: "2026-04-10",
-    dateLabel: "10 abr 2026",
-    category: "Calidad de cristales",
-    title: "Lo que nadie te dice sobre la calidad de los lentes",
-  },
-  {
-    href: `${SHOP}/blogs/news/la-importancia-de-proteger-los-ojos-con-anteojos`,
-    img: "/assets/web/blog-proteger-ojos.jpg",
-    date: "2025-03-28",
-    dateLabel: "28 mar 2025",
-    category: "Salud visual",
-    title: "La importancia de proteger los ojos con anteojos",
-  },
-  {
-    href: `${SHOP}/blogs/news/beneficios-de-usar-anteojos-de-sol`,
-    img: "/assets/web/blog-beneficios-sol.jpg",
-    date: "2025-03-25",
-    dateLabel: "25 mar 2025",
-    category: "Anteojos de sol",
-    title: "Beneficios de usar anteojos de sol todo el año",
-  },
-];
-
-export const menuLinks = [
-  { label: "Sol · LUXE", href: links.luxe },
-  { label: "Generación-A", href: links.genA },
-  { label: "Filtro Azul", href: links.azul },
-  { label: "Lectura Magnéticos", href: links.lectura },
-  { label: "Ofertas", href: links.oferta },
-  { label: "Lookbook", href: links.lookbook },
-  { label: "Quiénes somos", href: links.about },
-  { label: "Blog", href: links.blog },
 ];

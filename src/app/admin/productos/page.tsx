@@ -1,41 +1,61 @@
-import Image from "next/image";
-import { adminListProducts } from "@/features/catalog/queries";
-import { StockInline } from "@/features/admin/ui/forms";
-import { formatCLP } from "@/lib/format";
+import Link from "next/link";
+import { ADMIN_PAGE_SIZE, adminListCollections, adminProductsPage, listOptionPresets, type AdminSort } from "@/features/catalog/queries";
+import { AdminProducts } from "@/features/catalog/ui/admin-products";
+import { PresetsPanel } from "@/features/catalog/ui/presets-panel";
+import { IndexCard, IndexTabs, IndexToolbar, PageHeader, Pagination, btn } from "@/features/admin/ui/page";
+import { Icon } from "@/features/admin/ui/icons";
 
 type SP = Record<string, string | string[] | undefined>;
+const SORTS: Array<[AdminSort, string]> = [["recientes", "Recientes"], ["precio-asc", "Precio: menor"], ["precio-desc", "Precio: mayor"], ["stock-asc", "Stock: menor"], ["stock-desc", "Stock: mayor"], ["nombre", "Nombre"]];
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const q = typeof sp.q === "string" ? sp.q.slice(0, 60) : undefined;
-  const kind = typeof sp.tipo === "string" ? sp.tipo : undefined;
+  const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
+  const q = str("q")?.slice(0, 60);
+  const kind = str("tipo") || undefined;
   const inactive = sp.inactivos === "1";
-  const products = await adminListProducts({ q, kind, inactive });
+  const collection = str("c") || undefined;
+  const sort = (SORTS.find(([v]) => v === str("orden"))?.[0] ?? "recientes") as AdminSort;
+  const page = Math.max(1, Number(str("p")) || 1);
+  const [{ items, total }, collections, presets] = await Promise.all([adminProductsPage({ q, kind, inactive, collection, sort, page }), adminListCollections(), listOptionPresets()]);
+  const pages = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
+  const href = (patch: Record<string, string | undefined>) => {
+    const u = new URLSearchParams();
+    const cur: Record<string, string | undefined> = { tipo: kind, inactivos: inactive ? "1" : undefined, c: collection, orden: sort === "recientes" ? undefined : sort, q, ...patch };
+    for (const [k, v] of Object.entries(cur)) if (v) u.set(k, v);
+    const s = u.toString();
+    return `/admin/productos${s ? `?${s}` : ""}`;
+  };
   return (
     <div className="stack">
-      <div className="order__head"><h1 className="h2">Productos <small className="muted">{products.length}</small></h1><a href="/admin/productos/nuevo" className="btn btn--dark"><span>Nuevo producto</span></a></div>
-      <div className="filters__tools">
-        <nav className="chips" aria-label="Tipo">
-          {[["", "Todos"], ["sol", "Sol"], ["optico", "Ópticos"], ["lectura", "Lectura"]].map(([v, l]) => <a key={v} href={`/admin/productos?tipo=${v}${inactive ? "&inactivos=1" : ""}`} className={`chip chip--sm ${(kind ?? "") === v ? "is-on" : ""}`}>{l}</a>)}
-          <a href={`/admin/productos?inactivos=${inactive ? "0" : "1"}`} className={`chip chip--sm ${inactive ? "is-on" : ""}`}>Incluir ocultos</a>
-        </nav>
-        <form action="/admin/productos" className="filters__search"><input type="search" name="q" defaultValue={q ?? ""} placeholder="Nombre o SKU" className="input input--sm" /></form>
-      </div>
-      <table className="atable">
-        <thead><tr><th /><th>Producto</th><th>SKU</th><th>Tipo</th><th>Precio</th><th>Stock</th><th>Estado</th></tr></thead>
-        <tbody>
-          {products.map((p) => (
-            <tr key={p.id} className={p.stock <= 2 ? "is-low" : ""}>
-              <td className="atable__img">{p.image_url ? <Image src={p.image_url} alt="" width={48} height={48} /> : null}</td>
-              <td><a href={`/admin/productos/${p.id}`} className="link-underline">{p.name}</a><br /><small>{p.color_label}</small></td>
-              <td>{p.sku}</td><td>{p.kind}</td>
-              <td>{formatCLP(p.price_clp)}{p.compare_price_clp ? <><br /><s className="muted">{formatCLP(p.compare_price_clp)}</s></> : null}</td>
-              <td><StockInline id={p.id} stock={p.stock} /></td>
-              <td>{p.active ? (p.featured ? "Destacado" : "Visible") : "Oculto"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <PageHeader
+        title="Productos"
+        secondary={<Link href="/admin/productos/importar" className={btn.secondary}>Importar productos</Link>}
+        more={[{ label: "Sincronizar con Shopify", href: "/admin/productos/shopify", icon: "spark" }, { label: "Inventario", href: "/admin/productos/inventario", icon: "box" }, { label: "Colecciones", href: "/admin/colecciones", icon: "products" }]}
+        primary={<Link href="/admin/productos/nuevo" className={btn.primary}><Icon name="plus" />Nuevo producto</Link>}
+      />
+      {/* Como Shopify: pestañas, búsqueda y tabla en una sola tarjeta. */}
+      <IndexCard>
+        <IndexTabs
+          label="Tipo"
+          current={kind ?? ""}
+          tabs={[["", "Todos"], ["sol", "Sol"], ["optico", "Ópticos"], ["lectura", "Lectura"]].map(([v, l]) => ({ key: v, label: l, href: href({ tipo: v || undefined, p: undefined }) }))}
+        />
+        <IndexToolbar>
+          <form action="/admin/productos" className="filters__search aprods__filters">
+            {kind ? <input type="hidden" name="tipo" value={kind} /> : null}
+            {inactive ? <input type="hidden" name="inactivos" value="1" /> : null}
+            <input type="search" name="q" defaultValue={q ?? ""} placeholder="Buscar por nombre o SKU" aria-label="Buscar por nombre o SKU" className="input input--sm" />
+            <select name="c" defaultValue={collection ?? ""} aria-label="Colección" className="input input--sm input--select"><option value="">Todas las colecciones</option>{collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <select name="orden" defaultValue={sort} aria-label="Ordenar" className="input input--sm input--select">{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            <button type="submit" className={btn.secondary}>Filtrar</button>
+          </form>
+          <a href={href({ inactivos: inactive ? undefined : "1", p: undefined })} className={`chip chip--sm ${inactive ? "is-on" : ""}`} aria-pressed={inactive}>Incluir borradores</a>
+        </IndexToolbar>
+        <AdminProducts items={items} collections={collections} presets={presets} emptyText={q || kind || collection ? "No hay productos con estos filtros." : "Aún no hay productos."} />
+        <Pagination page={page} pages={pages} total={total} noun={["producto", "productos"]} href={(n) => href({ p: n > 1 ? String(n) : undefined })} />
+      </IndexCard>
+      <PresetsPanel presets={presets} collections={collections} />
     </div>
   );
 }

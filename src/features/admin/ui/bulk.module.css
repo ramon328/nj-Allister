@@ -1,0 +1,28 @@
+.check { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; margin: -0.25rem; cursor: pointer; }
+.check input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--ink); cursor: pointer; }
+
+.bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem;
+  padding: 0.5rem 0.75rem 0.5rem 0.9rem; border-bottom: 1px solid var(--line);
+  background: var(--cream);
+  animation: bar-in 160ms ease-out;
+}
+@keyframes bar-in { from { opacity: 0; } }
+.count { font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: auto; }
+
+/* Tabla índice seleccionable: filas clicables como en Shopify. */
+.sel { width: 2.75rem; padding-right: 0 !important; }
+.row { cursor: pointer; transition: background-color 100ms ease; }
+.row:hover td { background: #f7f7f7; }
+.row.isSel td { background: #f1f1f1; }
+
+@media (max-width: 899px) {
+  .check { width: 44px; height: 44px; margin: -0.6rem; }
+  .actions { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .bar { animation: none; } .row { transition: none; } }
+.select { width: auto; max-width: 13rem; }
+/* Índices anchos: en móvil se desplazan en horizontal sin aplastar la columna del cliente. */
+:global(.atable-wrap) .wide { min-width: 54rem; }
+.who { min-width: 13rem; }

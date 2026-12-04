@@ -1,13 +1,15 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { CMS_TAGS } from "@/features/cms/tags";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import sharp from "sharp";
 import { createClient } from "@/lib/supabase/server";
 import { assertAdmin, assertSuperadmin } from "@/lib/auth/session";
 import { flatten, type FormState } from "@/lib/form-state";
-import { collectionSchema, productSchema, promoSchema, settingsSchema } from "./schemas";
+import { bulkPresetSchema, collectionSchema, presetSchema, productSchema, promoSchema, settingsSchema } from "./schemas";
+import { applyPreset, findPresetTargets } from "./presets";
 
 function revalidateCatalog(slug?: string) {
   revalidatePath("/");
@@ -123,6 +125,8 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
   const supabase = await createClient();
   const { error } = await supabase.from("shop_settings").update(parsed.data).eq("id", 1);
   if (error) return { status: "error", message: error.message };
+  // El WhatsApp se copia a site_settings (trigger de 0008): refresca también el contacto del CMS.
+  revalidateTag(CMS_TAGS.settings, { expire: 0 });
   revalidatePath("/", "layout");
   return { status: "success", message: "Configuración guardada." };
 }
@@ -143,4 +147,131 @@ export async function deletePromo(code: string): Promise<void> {
   const supabase = await createClient();
   await supabase.from("promo_codes").delete().eq("code", code);
   revalidatePath("/admin/descuentos");
+}
+
+/* ----- Opciones de producto (0010) ----- */
+
+export async function savePreset(_prev: FormState, formData: FormData): Promise<FormState> {
+  await assertAdmin();
+  const parsed = presetSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { status: "error", fieldErrors: flatten(parsed.error), message: "Revisa los campos del preset." };
+  const { id, ...preset } = parsed.data;
+  const supabase = await createClient();
+  const { error } = id ? await supabase.from("option_presets").update(preset).eq("id", id) : await supabase.from("option_presets").insert(preset);
+  if (error) return { status: "error", message: error.message.includes("duplicate") ? "Ya existe un preset con ese slug." : error.message };
+  // El texto de cristales se hereda en vivo: refresca las fichas.
+  revalidateCatalog();
+  revalidatePath("/lentes/[slug]", "page");
+  return { status: "success", message: id ? "Preset guardado. Las fichas que lo heredan ya muestran el texto nuevo." : "Preset creado." };
+}
+
+export type BulkPresetState = FormState & { count?: number; applied?: boolean };
+
+/** Aplica (o quita) un preset a una colección/tipo. Con dry_run=1 solo cuenta. */
+export async function bulkApplyPreset(_prev: BulkPresetState, formData: FormData): Promise<BulkPresetState> {
+  await assertAdmin();
+  const parsed = bulkPresetSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { status: "error", fieldErrors: flatten(parsed.error), message: parsed.error.issues[0]?.message ?? "Revisa los campos." };
+  const d = parsed.data;
+  const supabase = await createClient();
+  const { data: preset } = await supabase.from("option_presets").select("id, name, options").eq("id", d.preset_id).maybeSingle();
+  if (!preset) return { status: "error", message: "Preset no encontrado." };
+  const targets = await findPresetTargets(supabase, { collectionId: d.collection_id, kind: d.kind });
+  const ids = targets.filter((t) => (d.mode === "aplicar" ? t.presetId !== preset.id || !t.hasOptions : t.hasOptions)).map((t) => t.id);
+  if (formData.get("dry_run") === "1") {
+    return { status: "idle", count: ids.length, message: ids.length ? `${d.mode === "aplicar" ? "Se aplicará" : "Se quitarán las opciones"} a ${ids.length} de ${targets.length} producto(s).` : `Los ${targets.length} producto(s) ya están así.` };
+  }
+  if (formData.get("expected") !== String(ids.length)) return { status: "error", message: "La cantidad cambió desde que revisaste. Vuelve a revisar." };
+  const n = await applyPreset(supabase, preset, ids, d.mode);
+  revalidateCatalog();
+  revalidatePath("/lentes/[slug]", "page");
+  return { status: "success", applied: true, count: n, message: `${d.mode === "aplicar" ? `"${preset.name}" aplicado` : "Opciones quitadas"} en ${n} producto(s).` };
+}
+
+const urlList = z.array(z.string().min(1).max(600)).max(41);
+
+/** Galería del editor: reordenar, elegir principal o quitar fotos (solo URLs que ya tenía). */
+export async function setProductPhotos(id: string, urls: string[]): Promise<FormState> {
+  await assertAdmin();
+  const okId = z.string().uuid().safeParse(id);
+  const okUrls = urlList.safeParse(urls);
+  if (!okId.success || !okUrls.success) return { status: "error", message: "Datos inválidos." };
+  const supabase = await createClient();
+  const { data: p } = await supabase.from("products").select("slug, image_url, gallery_images").eq("id", okId.data).maybeSingle();
+  if (!p) return { status: "error", message: "Producto no encontrado." };
+  const known = new Set([p.image_url, ...p.gallery_images].filter((u): u is string => Boolean(u)));
+  const next = [...new Set(okUrls.data)];
+  if (next.some((u) => !known.has(u))) return { status: "error", message: "Hay una foto que no pertenece al producto. Recarga la página." };
+  const { error } = await supabase.from("products").update({ image_url: next[0] ?? null, gallery_images: next.slice(1) }).eq("id", okId.data);
+  if (error) return { status: "error", message: error.message };
+  revalidateCatalog(p.slug);
+  revalidatePath(`/admin/productos/${okId.data}`);
+  return { status: "success", message: "Fotos guardadas." };
+}
+
+/** Cambio rápido de estado desde la cabecera del editor. */
+export async function setProductFlags(id: string, flags: { active?: boolean; featured?: boolean }): Promise<FormState> {
+  await assertAdmin();
+  if (!z.string().uuid().safeParse(id).success) return { status: "error", message: "Producto inválido." };
+  const patch: { active?: boolean; featured?: boolean } = {};
+  if (typeof flags.active === "boolean") patch.active = flags.active;
+  if (typeof flags.featured === "boolean") patch.featured = flags.featured;
+  if (!Object.keys(patch).length) return { status: "error", message: "Nada que cambiar." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("products").update(patch).eq("id", id).select("slug").maybeSingle();
+  if (error || !data) return { status: "error", message: error?.message ?? "Producto no encontrado." };
+  revalidateCatalog(data.slug);
+  revalidatePath(`/admin/productos/${id}`);
+  return { status: "success", message: patch.active === undefined ? "Destacado actualizado." : patch.active ? "Ahora es visible en la tienda." : "Producto oculto." };
+}
+
+/* ----- Acciones masivas del listado (/admin/productos) ----- */
+export type BulkProductOp =
+  | { op: "mostrar" | "ocultar" }
+  | { op: "coleccion-agregar" | "coleccion-quitar"; collectionId: string }
+  | { op: "preset"; presetId: string };
+
+const bulkProductsSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(200),
+  action: z.discriminatedUnion("op", [
+    z.object({ op: z.enum(["mostrar", "ocultar"]) }),
+    z.object({ op: z.enum(["coleccion-agregar", "coleccion-quitar"]), collectionId: z.string().uuid() }),
+    z.object({ op: z.literal("preset"), presetId: z.string().uuid() }),
+  ]),
+});
+
+/** Mostrar/ocultar, agregar/quitar de una colección o aplicar un preset de opciones a varios productos. */
+export async function bulkProducts(ids: string[], action: BulkProductOp): Promise<FormState> {
+  await assertAdmin();
+  const parsed = bulkProductsSchema.safeParse({ ids, action });
+  if (!parsed.success) return { status: "error", message: "Selección inválida." };
+  const { ids: list, action: a } = parsed.data;
+  const supabase = await createClient();
+  const n = list.length;
+  const noun = n === 1 ? "producto" : "productos";
+  if (a.op === "mostrar" || a.op === "ocultar") {
+    const { data, error } = await supabase.from("products").update({ active: a.op === "mostrar" }).in("id", list).select("id");
+    if (error) return { status: "error", message: "No se pudo actualizar. Intenta de nuevo." };
+    revalidateCatalog();
+    revalidatePath("/lentes/[slug]", "page");
+    return { status: "success", message: `${data?.length ?? 0} ${noun} ${a.op === "mostrar" ? "visibles en la tienda" : "ocultos"}.` };
+  }
+  if (a.op === "coleccion-agregar" || a.op === "coleccion-quitar") {
+    const { data: col } = await supabase.from("collections").select("name").eq("id", a.collectionId).maybeSingle();
+    if (!col) return { status: "error", message: "Colección no encontrada." };
+    const { error } = a.op === "coleccion-agregar"
+      ? await supabase.from("product_collections").upsert(list.map((product_id) => ({ product_id, collection_id: a.collectionId })), { onConflict: "product_id,collection_id", ignoreDuplicates: true })
+      : await supabase.from("product_collections").delete().eq("collection_id", a.collectionId).in("product_id", list);
+    if (error) return { status: "error", message: "No se pudo cambiar la colección. Intenta de nuevo." };
+    revalidateCatalog();
+    revalidatePath("/admin/colecciones");
+    return { status: "success", message: `${n} ${noun} ${a.op === "coleccion-agregar" ? "agregados a" : "quitados de"} ${col.name}.` };
+  }
+  if (a.op !== "preset") return { status: "error", message: "Acción inválida." };
+  const { data: preset } = await supabase.from("option_presets").select("id, name, options").eq("id", a.presetId).maybeSingle();
+  if (!preset) return { status: "error", message: "Preset no encontrado." };
+  const changed = await applyPreset(supabase, preset, list, "aplicar");
+  revalidateCatalog();
+  revalidatePath("/lentes/[slug]", "page");
+  return { status: "success", message: `"${preset.name}" aplicado en ${changed} ${changed === 1 ? "producto" : "productos"}.` };
 }

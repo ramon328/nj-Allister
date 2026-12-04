@@ -1,39 +1,60 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Image from "next/image";
-import { getProduct, getSettings, relatedProducts, siblingProducts } from "@/features/catalog/queries";
+import { getProduct, getSettings, productLensInfo, relatedProducts, siblingProducts } from "@/features/catalog/queries";
 import { Gallery } from "@/features/catalog/ui/gallery";
+import { RichText } from "@/features/catalog/ui/rich-text";
+import { SafeImage } from "@/features/catalog/ui/safe-image";
 import { ProductCard } from "@/features/catalog/ui/product-card";
 import { AddToCart } from "@/features/cart/ui/add-to-cart";
-import { formatCLP, pctOff } from "@/lib/format";
-import { publicEnv } from "@/lib/env";
+import { FavoriteButton } from "@/features/account/ui/favorite-button";
+import { formatCLP, freeShippingLabel, pctOff } from "@/lib/format";
+import { getSiteSettings } from "@/features/cms/queries";
+import { whatsappUrl } from "@/features/cms/tokens";
+import { modelUrlFor } from "@/features/tryon/queries";
+import { TryOnLink } from "@/features/tryon/ui/try-on-link";
+import { JsonLd } from "@/features/seo/json-ld";
+import { TrackViewContent } from "@/features/channels/ui/track-events";
+import { promotionForProduct } from "@/features/promotions/queries";
+import { PromoBadge } from "@/features/promotions/ui/promo-badge";
+import { reelsForProduct } from "@/features/social/queries";
+import { ProductReel } from "@/features/social/ui/product-reel";
+import { breadcrumbLd, productLd } from "@/features/seo/schema";
+import { BRAND, DEFAULT_OG_IMAGE, plainText, productTitle, truncate } from "@/features/seo/constants";
 
 const KIND: Record<string, string> = { sol: "Anteojos de sol", optico: "Anteojos ópticos", lectura: "Anteojos de lectura" };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const p = await getProduct((await params).slug);
-  if (!p) return { title: "Producto no encontrado" };
-  return { title: p.name, description: p.description?.slice(0, 160) ?? `${KIND[p.kind]} ${p.name}`, openGraph: { images: p.image_url ? [p.image_url] : undefined } };
+  if (!p) return { title: "Producto no encontrado", robots: { index: false } };
+  const title = `${productTitle(p)} | ${BRAND}`;
+  const description = truncate(plainText(p.description) || `${KIND[p.kind]} ${p.name}. Envío a todo Chile.`, 155);
+  const canonical = `/lentes/${p.slug}`;
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical },
+    openGraph: { type: "website", locale: "es_CL", siteName: BRAND, url: canonical, title, description, images: p.image_url ? [{ url: p.image_url, alt: p.name }] : [DEFAULT_OG_IMAGE] },
+  };
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const p = await getProduct(slug);
   if (!p) notFound();
-  const [siblings, related, settings] = await Promise.all([siblingProducts(p), relatedProducts(p), getSettings()]);
+  const [siblings, related, settings, model3d, site, lensInfo, promo, reels] = await Promise.all([siblingProducts(p), relatedProducts(p), getSettings(), modelUrlFor(p.sku), getSiteSettings(), productLensInfo(p), promotionForProduct(p.id), reelsForProduct(p.id, 1)]);
   const images = [p.image_url, ...p.gallery_images].filter((u): u is string => Boolean(u));
   const off = pctOff(p.price_clp, p.compare_price_clp);
-  const wa = `https://wa.me/${settings.whatsapp ?? publicEnv.whatsapp}?text=${encodeURIComponent(`Hola, me interesa ${p.name} (${p.sku})`)}`;
-  const jsonLd = {
-    "@context": "https://schema.org", "@type": "Product", name: p.name, sku: p.sku, image: images, description: p.description ?? undefined, brand: { "@type": "Brand", name: "Allister Eyewear" },
-    offers: { "@type": "Offer", priceCurrency: "CLP", price: p.price_clp, availability: p.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: `${publicEnv.siteUrl}/lentes/${p.slug}` },
-  };
+  const wa = `${whatsappUrl(site.contact)}?text=${encodeURIComponent(`Hola, me interesa ${p.name} (${p.sku})`)}`;
+  const jsonLd = [
+    productLd(p, images, settings, site),
+    breadcrumbLd([{ name: "Inicio", path: "/" }, { name: "Catálogo", path: "/coleccion" }, { name: KIND[p.kind], path: `/coleccion?tipo=${p.kind}` }, { name: p.name, path: `/lentes/${p.slug}` }]),
+  ];
   return (
     <main id="contenido" className="page page--inner">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={jsonLd} />
       <section className="section section--top product">
         <div className="container product__grid">
-          <div className="product__gallery" data-reveal><Gallery images={images} name={p.name} /></div>
+          <div className="product__gallery"><Gallery images={images} name={p.name} /></div>
           <div className="product__info">
             <nav className="crumbs" aria-label="Ruta"><a href="/coleccion">Catálogo</a><span>/</span><a href={`/coleccion?tipo=${p.kind}`}>{KIND[p.kind]}</a></nav>
             <h1 className="h2" data-split>{p.name}</h1>
@@ -42,25 +63,28 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <span>{formatCLP(p.price_clp)}</span>
               {p.compare_price_clp ? <><s>{formatCLP(p.compare_price_clp)}</s><em>−{off}%</em></> : null}
             </p>
+            <PromoBadge rule={promo} />
             {siblings.length > 0 ? (
               <div className="product__colors" data-reveal data-delay="0.15">
                 <p className="field-label">Otros colores</p>
                 <div className="swatches">
-                  <span className="swatch is-on" title={p.color_label ?? p.name}>{p.image_url ? <Image src={p.image_url} alt="" width={64} height={64} /> : null}</span>
+                  <span className="swatch is-on" title={p.color_label ?? p.name}>{p.image_url ? <SafeImage src={p.image_url} alt="" width={64} height={64} /> : null}</span>
                   {siblings.map((s) => (
-                    <a key={s.id} href={`/lentes/${s.slug}`} className="swatch" title={s.color_label ?? s.name}>{s.image_url ? <Image src={s.image_url} alt={s.color_label ?? s.name} width={64} height={64} /> : null}</a>
+                    <a key={s.id} href={`/lentes/${s.slug}`} className="swatch" title={s.color_label ?? s.name} aria-label={`Color ${s.color_label ?? s.name}`}>{s.image_url ? <SafeImage src={s.image_url} alt={s.color_label ?? s.name} width={64} height={64} /> : null}</a>
                   ))}
                 </div>
               </div>
             ) : null}
-            <div data-reveal data-delay="0.2"><AddToCart product={p} /></div>
+            <div data-reveal data-delay="0.2"><AddToCart product={p} lensInfo={lensInfo} aside={<FavoriteButton key="fav" productId={p.id} productName={p.name} variant="inline" />} /></div>
+            {model3d ? <div data-reveal data-delay="0.25"><TryOnLink href={`/probador/${p.slug}`} glb={model3d}>Pruébatelos en vivo</TryOnLink></div> : null}
+            {reels[0] ? <ProductReel reel={reels[0]} productName={p.name} /> : null}
             <ul className="product__perks" data-reveal-group>
               {p.features.map((f) => <li key={f}>{f}</li>)}
-              <li>3 años de garantía</li>
+              <li>{site.policies.warranty_years} años de garantía</li>
               <li>Estuche y paño incluidos</li>
-              <li>Envío gratis desde {formatCLP(settings.free_shipping_min_clp)}</li>
+              <li>{freeShippingLabel(settings.free_shipping_min_clp)}</li>
             </ul>
-            {p.description ? <div className="product__desc" data-reveal>{p.description.split("\n\n").map((para, i) => <p key={i}>{para}</p>)}</div> : null}
+            {p.description ? <div className="product__desc" data-reveal><RichText text={p.description} /></div> : null}
             <a href={wa} className="link-underline product__wa" target="_blank" rel="noopener">¿Dudas? Escríbenos por WhatsApp</a>
           </div>
         </div>
@@ -76,6 +100,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
         </section>
       ) : null}
+      <TrackViewContent productId={p.id} sku={p.sku} name={p.name} price={p.price_clp} url={`/lentes/${p.slug}`} image={p.image_url} category={KIND[p.kind]} />
     </main>
   );
 }

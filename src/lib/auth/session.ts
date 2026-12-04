@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import type { AppRole, ProfileRow } from "@/lib/supabase/database.types";
 
@@ -8,11 +9,18 @@ export type SessionProfile = Pick<ProfileRow, "id" | "email" | "full_name" | "ro
 const COLS = "id, email, full_name, role, disabled";
 const ADMIN_ROLES: AppRole[] = ["admin", "superadmin"];
 
-// Usuario verificado contra Auth (getUser, no getSession) + su perfil. Memoizado por request.
-export const getSessionProfile = cache(async (): Promise<SessionProfile | null> => {
+// Usuario verificado contra Auth (getUser, no getSession). Memoizado por request.
+export const getAuthUser = cache(async (): Promise<User | null> => {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+  return user;
+});
+
+// Usuario verificado + su perfil. Memoizado por request.
+export const getSessionProfile = cache(async (): Promise<SessionProfile | null> => {
+  const user = await getAuthUser();
   if (!user) return null;
+  const supabase = await createClient();
   const { data } = await supabase.from("profiles").select(COLS).eq("id", user.id).maybeSingle();
   return data ?? null;
 });
@@ -44,4 +52,9 @@ export async function assertSuperadmin(): Promise<SessionProfile> {
   const profile = await getSessionProfile();
   if (!hasRole(profile, ["superadmin"])) throw new Error("forbidden");
   return profile;
+}
+
+/** ¿Puede entrar al panel? (admin o superadmin, activo). Siempre desde el perfil del servidor. */
+export function isStaff(profile: SessionProfile | null): boolean {
+  return hasRole(profile, ADMIN_ROLES);
 }

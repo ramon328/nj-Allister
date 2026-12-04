@@ -9,15 +9,15 @@ const products = read("products.json").products;
 const collectionsMeta = read("collections.json").collections;
 
 const COLLECTION_INFO = {
-  luxe: { name: "LUXE", tagline: "Sol · Polarizados UV400", badge: "Envío gratis", sort: 1, kind: "sol",
+  luxe: { name: "LUXE", tagline: "Sol · Polarizados UV400", badge: "2x1", sort: 1, kind: "sol",
     description: "Descubre el mundo sin reflejos. Lentes polarizados, marcos de acetato y detalles metálicos." },
-  "generacion-a": { name: "Generación-A", tagline: "Sol · Colores vibrantes", badge: "40% OFF", sort: 2, kind: "sol",
+  "generacion-a": { name: "Generación-A", tagline: "Sol · Colores vibrantes", badge: "2x1", sort: 2, kind: "sol",
     description: "Estilos atrevidos y colores vibrantes que inspiran libertad." },
-  "filtro-azul": { name: "Filtro Azul", tagline: "Óptico · Anti luz azul", badge: "20% OFF", sort: 3, kind: "optico",
+  "filtro-azul": { name: "Filtro Azul", tagline: "Óptico · Anti luz azul", badge: "2x1", sort: 3, kind: "optico",
     description: "Lentes orgánicos con filtro azul, antirreflejo y UV. Para pantallas y uso diario." },
   lectura: { name: "Lectura Magnéticos", tagline: "Lectura · Cierre magnético", badge: "2x1", sort: 4, kind: "lectura",
     description: "Lentes orgánicos con protección UV y cierre magnético al cuello." },
-  oferta: { name: "Ofertas", tagline: "Hasta 50% de descuento", badge: "Hasta 50%", sort: 5, kind: null,
+  oferta: { name: "Ofertas", tagline: "Precios rebajados en todas las colecciones", badge: "2x1", sort: 5, kind: null,
     description: "Descuentos en todas las colecciones." },
 };
 const LOCAL_IMAGES = {

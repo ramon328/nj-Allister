@@ -1,0 +1,21 @@
+{
+  "name": "marca",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "card:qr": "node gen-qr.mjs",
+    "card:svg": "node gen-card-svg.mjs",
+    "wallet:images": "node wallet/gen-images.mjs",
+    "wallet:vcard": "node wallet/gen-vcard.mjs",
+    "wallet:apple": "node wallet/gen-apple-pass.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "passkit-generator": "^3.6.1",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.4"
+  }
+}

@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "crons": [{ "path": "/api/cron/mantenimiento", "schedule": "20 * * * *" }]
+  "crons": [
+    { "path": "/api/cron/mantenimiento", "schedule": "20 * * * *" },
+    { "path": "/api/cron/social", "schedule": "40 10 * * *" },
+    { "path": "/api/cron/shopify-sync", "schedule": "10 */6 * * *" },
+    { "path": "/api/cron/publicar-posts", "schedule": "*/5 * * * *" }
+  ]
 }

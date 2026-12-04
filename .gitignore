@@ -14,3 +14,11 @@ next-env.d.ts
 node_modules
 tsconfig.tsbuildinfo
 !.env.example
+# Runtime WASM de MediaPipe: lo copia scripts/copy-mediapipe.mjs en dev/build
+public/vendor/
+
+# Playwright (reportes y artefactos de pruebas E2E)
+playwright-report/
+test-results/
+e2e/.auth/
+shots/

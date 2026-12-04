@@ -2,9 +2,10 @@ import datos from "./codigos-postales.json";
 
 /**
  * Códigos postales de Chile por comuna (GeoNames, CC BY 4.0; 346 comunas).
- * Cada comuna tiene un código base; los códigos reales van desde ese base
- * hasta el base de la comuna siguiente. Se acepta un código de 7 dígitos que
- * caiga en el bloque de la comuna indicada.
+ * Cada comuna tiene un código base (se propone al elegir la comuna). Los
+ * códigos reales NO forman bloques contiguos por comuna (p. ej. Las Condes usa
+ * códigos dentro del rango de Vitacura), así que solo se valida el formato:
+ * 7 dígitos. La comuna sí debe existir en la lista oficial.
  */
 export type ComunaPostal = { comuna: string; region: string; provincia: string; codigo: string };
 
@@ -15,13 +16,6 @@ export const normalizarNombre = (s: string): string =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
 
 const porNombre = new Map(COMUNAS.map((c) => [normalizarNombre(c.comuna), c]));
-const BASES = [...new Set(COMUNAS.map((c) => Number(c.codigo)))].sort((a, b) => a - b);
-
-export function rangoPostal(c: ComunaPostal): { desde: number; hasta: number } {
-  const base = Number(c.codigo);
-  const siguiente = BASES.find((b) => b > base);
-  return { desde: base, hasta: (siguiente ?? base + 100_000) - 1 };
-}
 
 export function buscarComuna(nombre: string | null | undefined): ComunaPostal | null {
   if (!nombre) return null;
@@ -40,8 +34,5 @@ export function validarCodigoPostal(codigo: string | null | undefined, comuna: s
   if (!c) return { ok: false, motivo: "Comuna no reconocida: elige una de la lista", comuna: null };
   if (cp.length === 0) return { ok: true, comuna: c };
   if (cp.length !== 7) return { ok: false, motivo: "El código postal tiene 7 dígitos", comuna: c };
-  const { desde, hasta } = rangoPostal(c);
-  const n = Number(cp);
-  if (n < desde || n > hasta) return { ok: false, motivo: `No corresponde a ${c.comuna}: sus códigos van de ${desde} a ${hasta}`, comuna: c };
   return { ok: true, comuna: c };
 }

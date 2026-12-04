@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true });
     }
     if (payment.status !== "approved") return NextResponse.json({ received: true });
-    await confirmPayment({ orderId: payment.external_reference, paymentId: String(payment.id), amount: payment.transaction_amount });
+    await confirmPayment({ orderId: payment.external_reference, paymentId: String(payment.id), amount: payment.transaction_amount, method: "mercadopago" });
     return NextResponse.json({ received: true });
   } catch (e) {
     console.error("[mp webhook] error", e);

@@ -1,0 +1,121 @@
+{
+  "formatVersion": 1,
+  "passTypeIdentifier": "pass.com.allister-eyewear.tarjeta",
+  "teamIdentifier": "TEAM_ID_PLACEHOLDER",
+  "organizationName": "Allister Eyewear",
+  "description": "Tarjeta de presentación Allister Eyewear",
+  "serialNumber": "allister-tarjeta-001",
+  "backgroundColor": "rgb(21, 19, 17)",
+  "foregroundColor": "rgb(244, 239, 231)",
+  "labelColor": "rgb(217, 168, 106)",
+  "sharingProhibited": false,
+  "barcodes": [
+    {
+      "format": "PKBarcodeFormatQR",
+      "message": "https://allister-marca.vercel.app",
+      "messageEncoding": "iso-8859-1",
+      "altText": "allister-marca.vercel.app"
+    }
+  ],
+  "generic": {
+    "headerFields": [
+      {
+        "key": "origen",
+        "label": "ORIGEN",
+        "value": "CHILE"
+      }
+    ],
+    "primaryFields": [
+      {
+        "key": "nombre",
+        "label": "ANTEOJOS DE AUTOR",
+        "value": "Pilar Reyes"
+      }
+    ],
+    "secondaryFields": [
+      {
+        "key": "whatsapp",
+        "label": "WHATSAPP",
+        "value": "+56 9 5000 6843"
+      },
+      {
+        "key": "web",
+        "label": "WEB",
+        "value": "allister-eyewear.com",
+        "textAlignment": "PKTextAlignmentRight"
+      }
+    ],
+    "auxiliaryFields": [
+      {
+        "key": "lineas",
+        "label": "LÍNEAS",
+        "value": "Filtro azul · Polarizada · Magnética"
+      }
+    ],
+    "backFields": [
+      {
+        "key": "b-marca",
+        "label": "Allister Eyewear®",
+        "value": "El nivel que podemos lograr."
+      },
+      {
+        "key": "b-contacto",
+        "label": "Contacto",
+        "value": "pilar.reyesr@allister-eyewear.com",
+        "dataDetectorTypes": [
+          "PKDataDetectorTypeLink"
+        ]
+      },
+      {
+        "key": "b-whatsapp",
+        "label": "WhatsApp",
+        "value": "https://wa.me/56950006843",
+        "dataDetectorTypes": [
+          "PKDataDetectorTypeLink"
+        ]
+      },
+      {
+        "key": "b-web",
+        "label": "Tienda online",
+        "value": "https://allister-eyewear.com",
+        "dataDetectorTypes": [
+          "PKDataDetectorTypeLink"
+        ]
+      },
+      {
+        "key": "b-presentacion",
+        "label": "Presentación de marca",
+        "value": "https://allister-marca.vercel.app",
+        "dataDetectorTypes": [
+          "PKDataDetectorTypeLink"
+        ]
+      },
+      {
+        "key": "b-instagram",
+        "label": "Instagram",
+        "value": "https://www.instagram.com/allistereyewear/",
+        "dataDetectorTypes": [
+          "PKDataDetectorTypeLink"
+        ]
+      },
+      {
+        "key": "b-tiktok",
+        "label": "TikTok",
+        "value": "https://tiktok.com/@allistereyewear",
+        "dataDetectorTypes": [
+          "PKDataDetectorTypeLink"
+        ]
+      },
+      {
+        "key": "b-direccion",
+        "label": "Dirección",
+        "value": "Av. Sergio Viera de Mello 4524, Macul, Santiago, Chile. Tienda exclusivamente online."
+      },
+      {
+        "key": "b-estandar",
+        "label": "Estándar",
+        "value": "Polarizado UV400 · Filtro azul · Lectura magnética · Garantía 3 años · Envío a todo Chile."
+      }
+    ]
+  }
+}

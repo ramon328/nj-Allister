@@ -1,0 +1,17 @@
+# Herramientas de marca: generan los assets del pase y la vCard en local.
+# No participan del build de Next y pesan 32 MB.
+marca/
+.playwright-mcp/
+.context/
+
+# Nunca subir secretos locales
+.env*
+!.env.example
+.tmp*
+shots/
+
+# Pruebas E2E: no se despliegan
+e2e/
+playwright-report/
+test-results/
+playwright.config.ts

@@ -1,0 +1,10 @@
+node_modules
+
+# Certificados y pases firmados — nunca al repo
+*.pem
+*.p12
+*.cer
+*.certSigningRequest
+card/*.pkpass
+.vercel
+.env*

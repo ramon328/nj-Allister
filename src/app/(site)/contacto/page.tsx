@@ -1,23 +1,24 @@
 import type { Metadata } from "next";
-import { getSettings } from "@/features/catalog/queries";
-import { links } from "@/features/site/data";
+import { getSiteSettings } from "@/features/cms/queries";
+import { phoneLabel, whatsappUrl } from "@/features/cms/tokens";
 
-export const metadata: Metadata = { title: "Contacto" };
+export const metadata: Metadata = { title: "Contacto", description: "Escríbenos por WhatsApp o correo para dudas sobre modelos, pedidos, cambios y garantía.", alternates: { canonical: "/contacto" } };
 
 export default async function ContactPage() {
-  const s = await getSettings();
-  const wa = `https://wa.me/${s.whatsapp ?? "56978792683"}`;
+  const { contact, socials } = await getSiteSettings();
   return (
     <main id="contenido" className="page page--inner">
       <section className="section section--top">
         <div className="container container--narrow">
-          <p className="eyebrow" data-reveal><span className="eyebrow__dot" />Contacto</p>
-          <h1 className="h2" data-split>Hablemos.</h1>
+          <div className="contact__head">
+            <p className="eyebrow" data-reveal><span className="eyebrow__dot" />Contacto</p>
+            <h1 className="h2" data-split>Hablemos.</h1>
+          </div>
           <div className="contact" data-reveal-group>
-            <a href={wa} className="contact__card" target="_blank" rel="noopener"><span>WhatsApp</span><strong>+56 9 7879 2683</strong><small>Lunes a sábado, 10:00 a 19:00</small></a>
-            <a href={links.email} className="contact__card"><span>Correo</span><strong>contacto@allister-eyewear.com</strong><small>Respondemos dentro de 24 h hábiles</small></a>
-            <a href={links.instagram} className="contact__card" target="_blank" rel="noopener"><span>Instagram</span><strong>@allistereyewear</strong><small>Novedades y lookbook</small></a>
-            <div className="contact__card"><span>Dirección</span><strong>Av. Sergio Viera de Mello 4524, Macul, Santiago</strong><small>Tienda exclusivamente online, sin atención presencial</small></div>
+            <a href={whatsappUrl(contact)} className="contact__card" target="_blank" rel="noopener"><span>WhatsApp</span><strong>{phoneLabel(contact)}</strong>{contact.hours ? <small>{contact.hours}</small> : null}</a>
+            <a href={`mailto:${contact.email}`} className="contact__card"><span>Correo</span><strong>{contact.email}</strong>{contact.email_note ? <small>{contact.email_note}</small> : null}</a>
+            {socials.instagram ? <a href={socials.instagram} className="contact__card" target="_blank" rel="noopener"><span>Instagram</span><strong>{socials.instagram_handle || "Instagram"}</strong><small>Novedades y lookbook</small></a> : null}
+            {contact.address ? <div className="contact__card"><span>Dirección</span><strong>{contact.address}</strong>{contact.address_detail ? <small>{contact.address_detail}</small> : null}</div> : null}
           </div>
         </div>
       </section>

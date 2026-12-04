@@ -11,7 +11,7 @@ export function mailConfigured(): boolean {
 
 export type SendResult = { sent: boolean; id?: string; motivo?: string };
 
-export async function sendMail(opts: { to: string; subject: string; html: string; text?: string; replyTo?: string; idempotencyKey?: string }): Promise<SendResult> {
+export async function sendMail(opts: { to: string | string[]; subject: string; html: string; text?: string; replyTo?: string; idempotencyKey?: string }): Promise<SendResult> {
   if (!mailConfigured()) return { sent: false, motivo: "sin RESEND_API_KEY" };
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -21,7 +21,7 @@ export async function sendMail(opts: { to: string; subject: string; html: string
         "Content-Type": "application/json",
         ...(opts.idempotencyKey ? { "Idempotency-Key": opts.idempotencyKey.slice(0, 256) } : {}),
       },
-      body: JSON.stringify({ from: process.env.MAIL_FROM, to: [opts.to], subject: opts.subject, html: opts.html, text: opts.text, reply_to: opts.replyTo ?? process.env.MAIL_NOTIFY }),
+      body: JSON.stringify({ from: process.env.MAIL_FROM, to: Array.isArray(opts.to) ? opts.to : [opts.to], subject: opts.subject, html: opts.html, text: opts.text, reply_to: opts.replyTo ?? process.env.MAIL_NOTIFY }),
       signal: AbortSignal.timeout(10_000),
     });
     const data = (await res.json().catch(() => null)) as { id?: string; message?: string } | null;
