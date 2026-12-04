@@ -627,6 +627,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
   return (
     <LinkTargetsContext.Provider value={props.targets}>
       <div className="teditor" data-testid="theme-editor">
+        <h1 className="sr-only">Personalizar tienda</h1>
         <header className="tbar">
           <div className="tbar__start">
             <a href="/admin" className="ticon tbar__exit" aria-label="Salir del editor y volver al panel" title="Salir">

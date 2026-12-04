@@ -55,10 +55,17 @@ test.describe("Panel de administración", () => {
     await expect(page).toHaveURL(/\/admin\/pedidos$/);
   });
 
-  test("barra superior: Ver tienda, avisos y menú de usuario", async ({ page }) => {
+  test("barra superior: Ver tienda, bandeja de avisos y menú de usuario", async ({ page }) => {
     await page.goto("/admin");
     await expect(page.getByRole("link", { name: /Ver tienda/ }).first()).toHaveAttribute("href", "/");
-    await expect(page.getByRole("link", { name: /pedidos? (necesitan?|necesita) atención|Sin pedidos pendientes/ })).toHaveAttribute("href", "/admin/pedidos?vista=sin-preparar");
+    // Campana: abre la bandeja de avisos (como Shopify); Esc la cierra.
+    const bell = page.getByRole("button", { name: /^Avisos/ }).locator("visible=true").first();
+    await bell.click();
+    const inbox = page.getByRole("dialog", { name: "Avisos" });
+    await expect(inbox.getByRole("link", { name: "Ver todos los pedidos" })).toHaveAttribute("href", "/admin/pedidos");
+    await page.keyboard.press("Escape");
+    await expect(inbox).toHaveCount(0);
+    await expect(bell).toHaveAttribute("aria-label", "Avisos");
     // En móvil la cuenta vive dentro del menú lateral (cajón), como en Shopify.
     const burger = page.getByRole("button", { name: "Abrir menú" });
     if (await burger.isVisible()) await burger.click();
