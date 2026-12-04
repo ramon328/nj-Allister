@@ -126,6 +126,6 @@ test.describe("Promociones — compra real (E2E_ALLOW_ORDERS)", () => {
     expect(await row(totals, /aplicado/)).toBe(expectedPromo);
     expect(await row(totals, /^Total/)).toBe(expectedTotal);
     await expect(page.locator(".order__items .free-tag")).toHaveCount(1);
-    await expect(page.getByRole("button", { name: new RegExp(`^Acepto el total de .*${expectedTotal.toLocaleString("es-CL").replace(/\./g, "\\.")}.* y pagar$`) })).toBeVisible();
+    await expect(page.getByRole("button", { name: new RegExp(`^Acepto el total de .*${expectedTotal.toLocaleString("es-CL").replace(/\./g, "\\.")}.* y pagar( con Webpay)?$`) })).toBeVisible();
   });
 });

@@ -141,9 +141,18 @@ test.describe("Checkout — compra real (E2E_ALLOW_ORDERS)", () => {
     order.number = Number(((await page.getByRole("heading", { level: 1 }).textContent()) ?? "").replace(/\D/g, ""));
 
     await test.step("pagar lleva a la pasarela de Flow (sin pagar)", async () => {
-      await page.getByRole("button", { name: /^Acepto el total de .* y pagar$/ }).click();
+      await page.getByRole("button", { name: /^Acepto el total de .* y pagar( con Webpay)?$/ }).click();
       await page.waitForURL(/flow\.cl/, { waitUntil: "commit", timeout: 30_000 });
       expect(new URL(page.url()).hostname).toMatch(/(^|\.)flow\.cl$/);
+    });
+
+    await test.step("con Mercado Pago conectado, su botón lleva a Mercado Pago (sin pagar)", async () => {
+      await page.goto(`/pedido/${order.id}?k=${order.token}`);
+      const mp = page.getByRole("button", { name: /^Acepto el total de .* y pagar con Mercado Pago$/ });
+      if ((await mp.count()) === 0) return; // Mercado Pago no configurado en este entorno
+      await mp.click();
+      await page.waitForURL(/mercadopago\.c|mercadolibre\.c|mercadopago\.com/, { waitUntil: "commit", timeout: 30_000 });
+      expect(new URL(page.url()).hostname).toMatch(/mercadopago|mercadolibre/);
     });
 
     await test.step("seguimiento por número y correo abre el pedido", async () => {
@@ -159,7 +168,7 @@ test.describe("Checkout — compra real (E2E_ALLOW_ORDERS)", () => {
       await cancelAll(browser, baseURL);
       await page.goto(`/pedido/${order.id}?k=${order.token}`);
       await expect(page.locator(".order__head .tag")).toHaveText("Cancelado");
-      await expect(page.getByRole("button", { name: /y pagar$/ })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /y pagar/ })).toHaveCount(0);
     });
   });
 
