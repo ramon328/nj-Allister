@@ -6,6 +6,7 @@ import { safeEqualHex } from "@/lib/auth/tokens";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessionProfile } from "@/lib/auth/session";
 import { reconcileOrderPayment } from "@/lib/payments/confirm";
+import { mpConfigured } from "@/lib/payments/mercadopago";
 import { getOrderGuest } from "@/features/orders/queries";
 import { CancelOrder, OrderStatusBadge, OrderSummary, PayOrder, PaymentReturnBanner } from "@/features/orders/ui/order-view";
 import { Banner } from "@/components/ui";
@@ -61,7 +62,7 @@ export default async function GuestOrderPage({ params, searchParams }: { params:
           </div>
           {nuevo ? <Banner tone="success">Recibimos tu pedido y reservamos tus anteojos. Guarda este enlace (también va a tu correo): es tu acceso para pagar y seguirlo.</Banner> : null}
           <PaymentReturnBanner estado={conciliado === "processing" ? "pendiente" : estado || undefined} status={o.status} pago={one(sp.pago) || undefined} />
-          {o.status === "pending" ? <PayOrder orderId={o.id} token={effectiveToken} total={o.total_clp} totalChanged={one(sp.total) === "cambio"} /> : null}
+          {o.status === "pending" ? <PayOrder orderId={o.id} token={effectiveToken} total={o.total_clp} totalChanged={one(sp.total) === "cambio"} mercadoPago={mpConfigured()} /> : null}
           <OrderSummary order={o} items={items} events={events} />
           {o.status === "pending" ? <CancelOrder orderId={o.id} token={effectiveToken} /> : null}
           <p className="muted">¿Dudas con tu pedido? Escríbenos a {site.contact.email} o por WhatsApp indicando el número #{o.number}.</p>

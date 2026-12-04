@@ -57,7 +57,7 @@ export async function createMPPreference(opts: {
   };
   const res = await fetch(`${API}/checkout/preferences`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json", "X-Idempotency-Key": `${opts.orderId}-${opts.shipping}-${items.length}` },
+    headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json", "X-Idempotency-Key": `${opts.orderId}-${items.reduce((t, i) => t + i.unit_price * i.quantity, 0)}-${items.length}` },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
   });

@@ -57,22 +57,24 @@ export function PaymentReturnBanner({ estado, status, pago }: { estado?: string;
   if (pago === "sin-configurar") return <Banner tone="warn">Los pagos en línea aún no están habilitados. Escríbenos por WhatsApp para coordinar el pago.</Banner>;
   if (pago === "error") return <Banner tone="error">No pudimos conectar con la pasarela de pago. Intenta de nuevo en un momento.</Banner>;
   if (!estado) return null;
-  if (estado === "ok" && status === "pending") return <Banner tone="info">Flow aprobó el pago. Estamos confirmándolo, en unos segundos se actualiza.</Banner>;
+  if (estado === "ok" && status === "pending") return <Banner tone="info">El pago fue aprobado. Estamos confirmándolo, en unos segundos se actualiza.</Banner>;
   if (estado === "ok") return <Banner tone="success">Pago confirmado. Gracias por tu compra.</Banner>;
-  if (estado === "pendiente") return <Banner tone="info">Tu pago quedó pendiente en Flow. Te avisaremos por correo cuando se confirme.</Banner>;
+  if (estado === "pendiente") return <Banner tone="info">Tu pago quedó pendiente. Te avisaremos por correo cuando se confirme.</Banner>;
   if (estado === "error") return <Banner tone="error">El pago no se completó. Puedes intentar de nuevo con otro medio.</Banner>;
   return null;
 }
 
-/** Aceptación expresa del total (Ley 19.496) + inicio del pago en Flow. */
-export function PayOrder({ orderId, token, total, totalChanged }: { orderId: string; token: string; total: number; totalChanged: boolean }) {
+/** Aceptación expresa del total (Ley 19.496) + inicio del pago en Flow o Mercado Pago. */
+export function PayOrder({ orderId, token, total, totalChanged, mercadoPago = false }: { orderId: string; token: string; total: number; totalChanged: boolean; mercadoPago?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  function pay() {
+  const [via, setVia] = useState<"flow" | "mercadopago">("flow");
+  function pay(provider: "flow" | "mercadopago") {
     setError(null);
+    setVia(provider);
     start(async () => {
       try {
-        await startGuestPayment(orderId, token, total);
+        await startGuestPayment(orderId, token, total, provider);
       } catch (e) {
         if (e instanceof Error && !e.message.includes("NEXT_REDIRECT")) setError("No se pudo conectar con la pasarela de pago. Intenta de nuevo.");
       }
@@ -82,10 +84,13 @@ export function PayOrder({ orderId, token, total, totalChanged }: { orderId: str
     <div className="pay">
       <h2 className="h3">Pagar ahora</h2>
       {totalChanged ? <Banner tone="info">El total de tu pedido cambió (se ajustó el despacho). Revísalo antes de pagar.</Banner> : null}
-      <p>Pago seguro vía <strong>Flow</strong>: Webpay, tarjetas de crédito y débito, o transferencia.</p>
+      <p>Pago seguro vía <strong>Flow</strong> (Webpay, tarjetas de crédito y débito, o transferencia){mercadoPago ? <> o <strong>Mercado Pago</strong> (tarjetas, cuotas o saldo en tu cuenta)</> : null}.</p>
       {error ? <Banner tone="error">{error}</Banner> : null}
-      <Btn type="button" size="lg" loading={pending} onClick={pay} className="w-full">Acepto el total de {formatCLP(total)} y pagar</Btn>
-      <p className="muted">Te redirigimos a Flow; Allister no ve ni guarda los datos de tu tarjeta. Confirmado el pago, tu pedido pasa a preparación.</p>
+      <Btn type="button" size="lg" loading={pending && via === "flow"} disabled={pending} onClick={() => pay("flow")} className="w-full">Acepto el total de {formatCLP(total)} y pagar{mercadoPago ? " con Webpay" : ""}</Btn>
+      {mercadoPago ? (
+        <Btn type="button" size="lg" variant="ghost" icon={false} loading={pending && via === "mercadopago"} disabled={pending} onClick={() => pay("mercadopago")} className="w-full">Acepto el total de {formatCLP(total)} y pagar con Mercado Pago</Btn>
+      ) : null}
+      <p className="muted">Te redirigimos a la pasarela; Allister no ve ni guarda los datos de tu tarjeta. Confirmado el pago, tu pedido pasa a preparación.</p>
     </div>
   );
 }
